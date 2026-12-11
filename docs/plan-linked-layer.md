@@ -203,7 +203,7 @@ commit message 是行導向的短文本；PR 描述是 Markdown 長文，有標�
 ```bash
 pnpm test          # 必須零網路、零 token
 pnpm typecheck
-# 兩套 golden 逐案例比對，見 CLAUDE.md
+# 兩套 golden 逐案例比對，見 README 與 .github/workflows/ci.yml
 ```
 
 另外針對這一層：

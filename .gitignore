@@ -10,8 +10,10 @@ reports/
 *.db-wal
 *.db-shm
 
-# 只屬於這台機器的工作脈絡：進度、個人排程、本機路徑。
+# Local machine workflow notes (excluded from version control).
+CLAUDE.md
 CLAUDE.local.md
+.impeccable/
 
 # corpus:fetch 抓下來的語料副本。座標的真相在 fixture 裡，副本不需要進版控。
 corpora/

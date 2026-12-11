@@ -1,11 +1,11 @@
 {
   "name": "ostracon",
   "version": "0.2.0",
-  "description": "從 git history 重建程式碼的決策演化史：何時誕生、被哪幾次改動重塑、理由是什麼、哪些做法試過又被推翻。結構層零 LLM。",
-  "homepage": "https://ostracon.org",
+  "description": "Reconstruct the decision evolution of code from git history using Tree-sitter ASTs, 4-layer hashing, and SQLite/FTS5 — zero-LLM structural core.",
+  "homepage": "https://cgsaxto.github.io/ostracon-demo/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lduo8438-max/ostracon.git"
+    "url": "git+https://github.com/cgsaxto/ostracon.git"
   },
   "type": "module",
   "publishConfig": {
@@ -72,6 +72,6 @@
     "LICENSE"
   ],
   "bugs": {
-    "url": "https://github.com/lduo8438-max/ostracon/issues"
+    "url": "https://github.com/cgsaxto/ostracon/issues"
   }
 }

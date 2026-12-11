@@ -327,4 +327,4 @@ Node 24 以上，**而且它的內建 SQLite 必須含 FTS5**。沒有 FTS5 時�
 
 判準是「產出會不會變」，不是「版本號有沒有變」。
 
-[0.1.0]: https://github.com/lduo8438-max/ostracon/releases/tag/v0.1.0
+[0.1.0]: https://github.com/cgsaxto/ostracon/releases/tag/v0.1.0

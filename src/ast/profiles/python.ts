@@ -4,7 +4,7 @@ import type { LanguageProfile } from "../types.ts";
  * Python 的語言剖面。
  *
  * 這份剖面的目的不是「支援 Python」，是**驗證架構沒有寫死在單一語言**
- * （見 `CLAUDE.md` 的非目標清單：W1–W6 只支援 TypeScript）。它值得存在，
+ * （W1–W6 產品範圍只支援 TypeScript）。它值得存在，
  * 是因為寫它的過程逼出了三個原本藏在語言中立層裡的 TypeScript 假設：
  *
  *  1. `adapter.ts` 直接用字面值判斷 `variable_declarator` / `value` /

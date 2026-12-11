@@ -5,7 +5,7 @@
 $ ls -l reports/angular-profile-20260827/main.db | awk "{print \$5\" bytes\"}"
 1289707520 bytes
 
-$ cp reports/angular-profile-20260827/main.db /private/tmp/claude-501/-Users-lcy-Documents-ostracon/930b7052-6ae1-49a9-a9ed-70ece31ff99d/scratchpad/space-probe.db && echo copied
+$ cp reports/angular-profile-20260827/main.db <tmp>/space-probe.db && echo copied
 copied
 
 $ node --experimental-strip-types -e "
@@ -17,13 +17,13 @@ const t = process.hrtime.bigint();
 db.exec(\"CREATE INDEX idx_revision_path ON revision(repo_id, lineage_id, path)\");
 console.log(\"建立耗時:\", (Number(process.hrtime.bigint()-t)/1e9).toFixed(1), \"s\");
 db.close();
-" /private/tmp/claude-501/-Users-lcy-Documents-ostracon/930b7052-6ae1-49a9-a9ed-70ece31ff99d/scratchpad/space-probe.db 2>&1 | grep -v Warning
+" <tmp>/space-probe.db 2>&1 | grep -v Warning
 索引前: 不存在
 revision 列數: 2919032
 建立耗時: 4.6 s
 (Use `node --trace-warnings ...` to show where the warning was created)
 
-$ ls -l /private/tmp/claude-501/-Users-lcy-Documents-ostracon/930b7052-6ae1-49a9-a9ed-70ece31ff99d/scratchpad/space-probe.db | awk "{print \$5\" bytes\"}"
+$ ls -l <tmp>/space-probe.db | awk "{print \$5\" bytes\"}"
 1477107712 bytes
 
 $ node -e "

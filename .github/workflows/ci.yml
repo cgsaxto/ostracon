@@ -1,7 +1,6 @@
 name: CI
 
-# 「不放寬 CI 閘門」是專案規則之一（見 CLAUDE.md），但規則要有東西在執行才算數。
-# 這個 workflow 就是那個東西：型別檢查、單元測試、兩套黃金測試集的逐案例迴歸比對。
+# Enforces strict CI gates: typecheck, unit/contract tests, golden-corpus regression baselines, and package smoke tests.
 on:
   push:
     branches: [main]
