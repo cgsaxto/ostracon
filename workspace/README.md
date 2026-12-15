@@ -1,52 +1,42 @@
 # Ostracon — Evolution Workspace
 
-從 git history 重建出來的**決策演化史**的前端。它讀 `ostracon` 的索引，
-把匹配階梯、身份斷層、時間軸、攪動熱點與被推翻的做法攤成五個畫面。
+Frontend web UI for [Ostracon](../README.md). It reads an Ostracon SQLite index (via `ostracon ui`) or static export (via `ostracon export`) and presents five auditable views: **Match Ladder**, **Timeline**, **Slot Discontinuities**, **Churn Hotspots**, and **Ostracised Approaches**.
 
-**這不是儀表板。** 這個工具的價值在於它敢留白：理由是稀有的（實測 Osiris 只有
-4.0% 的 commit 說得出為什麼），所以沒有證據的地方就是空的，不補、不摺疊、
-不用推測填滿。畫面上唯一的暖色只給**逐字引文**——看到它就是看到有人真的寫下
-了那句話。
+**Honest blanks by design**: most commits do not state *why* a change was made, so rows without span-verified evidence stay blank rather than being filled with speculation. Warm accent styling is reserved exclusively for verbatim quotes verified against the source commit or linked PR/issue text.
 
-## 資料從哪來
+## Data Contract
 
-`src/api.ts` 是對後端的唯一出入口，路徑一律是相對的 `/api/*.json`：
+`src/api.ts` is the sole data boundary. All endpoints use relative `./api/*.json` paths so both the local server (`ostracon ui`) and subpath-hosted static sites (`ostracon export`, e.g., GitHub Pages) share identical bundles and routes:
 
-| 端點 | 內容 |
+| Endpoint | Contents |
 |---|---|
-| `summary.json` | 語料規模、schema 版本、改動層級分佈、稀疏度 |
-| `entities.json` | 宣告清單 |
-| `entity-search.json` | 宣告搜尋目錄；本機全索引，靜態版只含已匯出的 timeline |
-| `ladder.json` | 匹配階梯 L1–L5 的分佈，與跨檔案搬移的逐條清單 |
-| `discontinuities.json` | 身份斷層 |
-| `hotspots.json` | 攪動熱點（只算真的動到結構的改動） |
-| `ostracised.json` | 被推翻的做法 |
-| `evolution/<stable_key>.json` | 一個宣告的完整時間軸 |
+| `api/summary.json` | Corpus counts, schema version, change-level distribution, lineage health, reachability coverage |
+| `api/entities.json` | Curated declaration entry list (up to 400 declarations sorted by rationale / change count) |
+| `api/entity-search.json` | Full search catalog (all indexed entities locally; exported subset on static sites) |
+| `api/ladder.json` | Match-ladder L1–L5 distribution and cross-file move evidence |
+| `api/discontinuities.json` | Slot discontinuities (with optional code snippets when `--repo` is explicitly passed) |
+| `api/hotspots.json` | Structural churn hotspots (test-file exclusion matches CLI predicate) |
+| `api/ostracised.json` | Ostracised approaches (Grade A verified vs Grade C suspected) |
+| `api/rationales.json` | Deduplicated rationale groups with fan-out scope |
+| `api/evolution/<stable_key>.json` | Complete timeline for a single declaration |
 
-**`ostracon ui`（本機伺服器）與 `ostracon export`（靜態站台）用的是同一組
-URL**，所以這裡沒有、也不該有「哪一種後端」的分支。
-
-## 本機開發
+## Local Development
 
 ```bash
-# 另一個終端機：起後端
+# Terminal 1: start the read-only local API server
 pnpm ui -- --db <index.db> --port 4319
 
-# 這裡：vite 會把 /api 轉過去
+# Terminal 2: start the Vite dev server (proxies /api -> 127.0.0.1:4319)
 npm install
 npm run dev
 ```
 
-## 尚未接的兩項
+Run frontend contract tests (37 Vitest tests):
 
-畫面現在**誠實留白**，不編造：
-
-- **斷層的前後程式碼片段**。索引不存原始碼（只存 blob hash 與 byte 位移），
-  要顯示得回讀 git blob。實跑驗過可行，但牽涉匯出流程與一條授權注意事項。
-- **`hunkTouched`**。資料在 `file_hunk` 裡，但判準必須與 matcher 的
-  `insidePureAddHunk` 共用——另寫一份就會出現「畫面說沒碰到、matcher 當時
-  認為碰到了」。
+```bash
+npm run test
+```
 
 ## Stack
 
-React 18 · TypeScript · Vite · Tailwind · TanStack Query · Framer Motion · Lucide
+React 18 · TypeScript · Vite · Tailwind CSS · TanStack Query · Framer Motion · Lucide · Self-hosted `woff2` fonts (zero external network requests)

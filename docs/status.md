@@ -1,5 +1,7 @@
 # 專案現況
 
+> **Language note**: Detailed historical engineering logs in `docs/` are preserved in Traditional Chinese. For the English overview, architecture diagram, CLI usage, and benchmark summary, see [`../README.md`](../README.md).
+>
 > 這份文件記錄「現在長什麼樣」，隨程式碼變動更新。定義與理由在 `architecture.md`，
 > 資料模型的唯一真相是 `../db/schema.sql`。
 >

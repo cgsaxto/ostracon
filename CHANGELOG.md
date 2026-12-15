@@ -1,5 +1,7 @@
 # 變更記錄
 
+> **Language note**: Historical release notes below are preserved in Traditional Chinese. See [`README.md`](README.md) for the English project overview and current capabilities.
+
 版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
 **這裡只記對使用者可見的變更。** 內部量測、重構與設計理由在 `docs/status.md`，

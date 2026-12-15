@@ -1,5 +1,7 @@
 # 架構文件 v0.1
 
+> **Language note**: This detailed design specification is preserved in Traditional Chinese. For the English architectural overview and system summary, see [`../README.md`](../README.md).
+
 這份文件記錄系統設計的定義、不變量與理由。資料模型的唯一真相是 `db/schema.sql`。
 
 ---
