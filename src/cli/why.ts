@@ -3,6 +3,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import { UserFacingError } from "../errors.ts";
 import { verifyParserAdapters } from "../ast/parser.ts";
 import { affectedEntityCounts, scopeOf } from "../claim/scope.ts";
 import { unwrapQuote } from "../evidence/span.ts";
@@ -377,26 +378,26 @@ export function excursionOf(
 
 /** 判定依據要說人話——使用者不必懂 `method` 這個欄位就該看得懂為什麼。 */
 const METHOD_LABEL: Record<ExcursionMethod, string> = {
-  git_revert: "移除它的那次 commit 本身就是 revert",
-  inverse_diff: "移除掉的內容與當初加入的逐字相同",
-  short_lifecycle: "只被觀測到一次就消失，沒有任何反向證據",
-  trajectory: "改過幾次之後才被整段移除，沒有反向證據",
+  git_revert: "the removal commit is a git revert",
+  inverse_diff: "the removed content is verbatim identical to what was originally added",
+  short_lifecycle: "observed only once before removal, with no corroborating counter-evidence",
+  trajectory: "modified several times before full removal, with no corroborating counter-evidence",
 };
 
-/** 同名存活者最多列幾個。超過只給總數——長列表是雜訊不是證據。 */
+/** Maximum surviving namesakes to list; beyond this only the total count is printed. */
 const NAMESAKE_LIMIT = 3;
 
 const LEVEL_LABEL: Record<string, string> = {
-  birth: "誕生",
-  death: "消亡",
-  none: "無變更",
-  raw: "格式／註解",
-  token: "局部變數改名",
-  alpha: "字面量或呼叫目標",
-  shape: "結構重構",
+  birth: "birth",
+  death: "death",
+  none: "unchanged",
+  raw: "format/comment",
+  token: "local-rename",
+  alpha: "literal/call-target",
+  shape: "structural",
 };
 
-/** 純函式：把時間軸轉成可讀文字。不碰資料庫，方便測試。 */
+/** Pure renderer: format a declaration timeline as human-readable text. */
 export function renderTimeline(
   target: { path: string; symbol: string; stableKey: string },
   rows: TimelineRow[],
@@ -406,14 +407,10 @@ export function renderTimeline(
   const first = rows[0];
   const last = rows[rows.length - 1];
   out.push(`${target.path}:${first?.symbol ?? target.symbol}`);
-  out.push(`entity ${target.stableKey.slice(0, 12)}　共 ${rows.length} 次改動`);
+  out.push(`entity ${target.stableKey.slice(0, 12)}  (${rows.length} observation(s))`);
   if (last && first && last.symbol !== first.symbol) {
-    // 改名是這個工具的核心賣點之一，不能只在某一行悄悄變掉。
-    out.push(`現在叫 ${last.symbol}`);
+    out.push(`currently named ${last.symbol}`);
   }
-  // 被抑制的引文要有交代。**靜默丟掉與靜默誤植同樣不誠實**——前者讓使用者以為
-  // 沒有理由可查，而其實有。只放在標頭不逐列印：長時間軸本來就已經被
-  // `[L1] 無變更` 淹沒，每列再加一行會讓真正有內容的列更難找。
   const suppressedCommits = rows.filter(
     (r) => r.suppressedReferences.length > 0 || r.suppressedStatedQuotes > 0,
   );
@@ -422,100 +419,80 @@ export function renderTimeline(
       suppressedCommits.flatMap((r) => r.suppressedReferences.map((s) => s.provenanceRoot)),
     );
     const statedCount = suppressedCommits.reduce((n, r) => n + r.suppressedStatedQuotes, 0);
-    // 兩種來源分開講。只講其中一種的話，另一種就變成靜默丟掉——
-    // 而第一版正是只數了 linked，讓「只有 commit message 理由」的列無聲消失。
     const parts = [
-      roots.size > 0 ? `${roots.size} 則 PR／issue` : "",
-      statedCount > 0 ? `${statedCount} 段 commit message 理由` : "",
+      roots.size > 0 ? `${roots.size} PR/issue thread(s)` : "",
+      statedCount > 0 ? `${statedCount} commit-message rationale(s)` : "",
     ].filter((p) => p !== "");
     out.push(
-      `另有 ${suppressedCommits.length} 次改動的 commit 帶著 ${parts.join(" 與 ")}，`
-        + "但沒有修改到這個實體——它們的理由不會掛在下面的時間軸上。",
+      `${suppressedCommits.length} other commit(s) carried ${parts.join(" and ")}, `
+        + "but did not modify this entity — their rationales are omitted from the timeline below.",
     );
   }
-  // 「這個做法被推翻了」放在標頭而不是埋在最後一列：它是關於整段歷史的結論，
-  // 而且是使用者來問 why 最想知道的那件事（ostracised approaches 是專案的命名由來）。
   if (verdict?.kind === "excursion") {
     const days = verdict.durationDays.toFixed(1);
-    // A 是結構上可獨立驗證的確證，可以直述；C 只有生命週期符合，
-    // **必須標「疑似」**，不得作為結論陳述（architecture.md §5）。
     out.push(
       verdict.strength === "A"
-        ? `這個做法被推翻了：存活 ${days} 天後整段移除`
-        : `疑似被推翻：存活 ${days} 天後整段移除（僅結構符合，未經證實）`,
+        ? `Ostracised approach: removed in full after ${days} days`
+        : `Suspected ostracised approach: removed in full after ${days} days (lifecycle match only, unverified)`,
     );
-    out.push(`　　依據：${METHOD_LABEL[verdict.method]}（${verdict.strength} 級）`);
-    // 「實作被換掉」與「概念被放棄」是兩件事，讀錯的代價是相信一段沒發生的歷史。
-    //
-    // **這是純名稱比對，不是語意判定。** `createInnerTRPCContext` 這種名字命中的
-    // 確實是同一個概念，但 `Home`／`Options` 這種泛用名字會撈到毫不相干的宣告
-    // （create-t3-app 實測 `Home` 有 39 個同名存活者）。所以措辭一律是「不必然」，
-    // 而且**只列前三個**——39 條路徑不是資訊，是雜訊。
+    out.push(`    Basis: ${METHOD_LABEL[verdict.method]} (Grade ${verdict.strength})`);
     const namesakes = verdict.survivingNamesakes;
     if (namesakes.length > 0) {
-      const shown = namesakes.slice(0, NAMESAKE_LIMIT).join("、");
+      const shown = namesakes.slice(0, NAMESAKE_LIMIT).join(", ");
       const rest = namesakes.length > NAMESAKE_LIMIT
-        ? `等 ${namesakes.length} 處`
+        ? ` and ${namesakes.length - NAMESAKE_LIMIT} more (${namesakes.length} total)`
         : "";
       out.push(
-        `　　但同名的 ${target.symbol} 目前仍存在於 ${shown}${rest}`
-          + "——被換掉的是這個實作，不必然是這個想法。",
+        `    Note: a declaration also named ${target.symbol} still exists in ${shown}${rest}`
+          + " — this implementation was replaced, not necessarily the underlying idea.",
       );
     }
   } else if (verdict?.kind === "needs-full-scan") {
-    // 沉默會被讀成「不是迂迴」。說不知道比讓使用者自己誤會誠實。
     out.push(
-      "這段程式碼已消失，但還無法判斷是被推翻還是搬到別處——"
-        + "加 --full 重跑，搬移守門必須看得到整個 repo 才能分辨。",
+      "This declaration was removed, but whether it was abandoned or moved elsewhere cannot be determined yet — "
+        + "re-run with --full so the move guard can inspect the full repository.",
     );
   }
   out.push("");
   let shownSymbol = first?.symbol;
   for (const row of rows) {
     const level = LEVEL_LABEL[row.changeLevel] ?? row.changeLevel;
-    // tier 是「為什麼系統認為這兩個版本是同一個東西」的判定依據。
-    // 這是產品信譽的來源，必須印出來而不是藏起來。
     const why = row.tier === null
       ? ""
-      : `　[${row.tier}${
+      : `  [${row.tier}${
         row.ambiguitySize !== null && row.ambiguitySize > 1
-          ? `，${row.ambiguitySize} 個等價候選`
+          ? `, ${row.ambiguitySize} equivalent candidates`
           : ""
       }]`;
     out.push(`${row.shortSha}  ${row.committedAt.slice(0, 10)}  ${level}${why}`);
     out.push(`            ${row.subject}`);
-    // 已驗證的逐字引用。前綴用「理由」而不是把它混進 subject，
-    // 是為了讓「作者說的」與「我們整理的」在視覺上就分得開。
-    // 整批理由要標出來。畫面標了而這裡沒標的話，同一條引文在兩個介面上
-    // 的份量不一樣——那是這個專案反覆出事的那條線。
     const batch = scopeOf(row.affectedEntities) === "batch"
-      ? `（整批：這次 commit 同時改了 ${row.affectedEntities} 處）`
+      ? ` (batch: commit modified ${row.affectedEntities} declarations)`
       : "";
     for (const quote of row.rationale ? row.rationale.split(RATIONALE_SEPARATOR) : []) {
-      // 跨行的引文在儲存層是逐字的；印成一行時硬換行要收掉，否則版面撐斷。
-      out.push(`            理由「${unwrapQuote(quote)}」${batch}`);
+      out.push(`            Rationale: "${unwrapQuote(quote)}"${batch}`);
     }
     for (const linked of row.linked) {
       const source = linked.kind === "pr"
         ? `PR #${linked.referenceKey}`
         : `issue #${linked.referenceKey}`;
       const additional = linked.additionalDocuments > 0
-        ? `；另有 ${linked.additionalDocuments} 則同串留言`
+        ? `; ${linked.additionalDocuments} more comment(s) in thread`
         : "";
       out.push(
-        `            關聯「${unwrapQuote(linked.quote)}」`
-          + `（${source}；${linked.method} ${linked.confidence.toFixed(1)}${additional}）`,
+        `            Linked: "${unwrapQuote(linked.quote)}"`
+          + ` (${source}; ${linked.method} ${linked.confidence.toFixed(1)}${additional})`,
       );
     }
     if (row.symbol !== shownSymbol) {
-      out.push(`            改名：${shownSymbol} → ${row.symbol}`);
+      out.push(`            Renamed: ${shownSymbol} -> ${row.symbol}`);
       shownSymbol = row.symbol;
     }
     out.push(`            ${row.path}:${row.lineStart}-${row.lineEnd}`);
     out.push("");
   }
   if (rows.length === 0) {
-    out.push("（沒有找到任何改動——這個符號可能從未被索引到）");
+    out.push("(No observations found — this symbol may never have been indexed)");
   }
   return out.join("\n");
 }
@@ -523,7 +500,7 @@ export function renderTimeline(
 function parseTarget(raw: string): { path: string; symbol: string } {
   const at = raw.lastIndexOf(":");
   if (at <= 0 || at === raw.length - 1) {
-    throw new Error(`無法解析目標 ${raw}；格式應為 <path>:<symbol>`);
+    throw new UserFacingError(`Cannot parse target ${raw}; expected <path>:<symbol>`);
   }
   return { path: raw.slice(0, at), symbol: raw.slice(at + 1) };
 }
@@ -573,9 +550,9 @@ export async function why(
       : lineagesEverAt(db, gitReport.repoId, untilSha, target.path);
     const resurrected = current === undefined && lineageIds.length > 1;
     if (lineageIds.length === 0) {
-      throw new Error(
-        `在 ${until} 找不到路徑 ${target.path} 的血緣。`
-        + "路徑要相對 repo 根目錄，且該檔案必須在索引範圍內存在過。",
+      throw new UserFacingError(
+        `No path lineage found for ${target.path} at ${until}. `
+        + "Paths must be relative to the repository root and exist within the indexed history.",
       );
     }
 
@@ -629,7 +606,7 @@ export async function why(
       b.revisions - a.revisions || a.stableKey.localeCompare(b.stableKey)
     );
     if (entities.length === 0) {
-      return `${target.path}:${target.symbol}\n（這條血緣裡沒有這個符號）`;
+      return `${target.path}:${target.symbol}\n(Symbol not found in this path lineage)`;
     }
 
     const shownProvenanceRoots = new Set<string>();
@@ -672,24 +649,20 @@ export async function why(
     const lineageNotice = parallelLineageRiskNotice(parallelLineageRisk(db, gitReport.repoId));
     if (lineageNotice !== undefined) notes.push(lineageNotice);
     if (current === undefined) {
-      // 使用者問的是一個在終點已經不存在的路徑。不說的話，時間軸看起來會像
-      // 「這個檔案還在，只是最近沒動過」——那是完全相反的意思。
       notes.push(
-        `注意：${target.path} 在 ${until} 已經不存在，以下是它消失前的歷史。`,
+        `Note: ${target.path} no longer exists at ${until}; showing history prior to its removal.`,
       );
     }
     if (resurrected) {
-      // 路徑被刪除後又重建。挑最近那一條會讓更早的整段歷史靜默消失。
       notes.push(
-        `這個路徑在歷史上被 ${lineageIds.length} 條血緣先後佔用過`
-          + "（刪除後又重建）。以下把每一條都列出來，不替你挑一條。",
+        `This path was occupied by ${lineageIds.length} distinct path lineages over its history `
+          + "(deleted and recreated). All lineages are listed below.",
       );
     }
-    // 同名多實體時全部列出並說明，不替使用者挑一個。
     if (entities.length > 1) {
       notes.push(
-        `${target.symbol} 在這個檔案的歷史上有 ${entities.length} 個不同的實體`
-          + `（slot 延續但內容血緣斷開）。以下依改動次數排序全部列出。`,
+        `${target.symbol} has ${entities.length} distinct entities in this file's history `
+          + "(slot continued while content lineage broke). All entities are listed below by observation count.",
       );
     }
     const header = notes.length > 0 ? `${notes.join("\n")}\n\n` : "";
@@ -707,8 +680,8 @@ export async function main(args: string[]): Promise<void> {
   const until = valueAfter(args, "--until") ?? "HEAD";
   if (!target) {
     console.error(
-      "用法：ostracon why <path>:<symbol> [--repo <path>] [--db <file>] [--until <sha>] [--full]\n"
-      + "  --full  索引整個 repo，跨檔案的搬移與抽取才看得見（慢很多）",
+      "Usage: ostracon why <path>:<symbol> [--repo <path>] [--db <file>] [--until <sha>] [--full]\n"
+      + "  --full  Index the entire repository so cross-file moves and extractions are visible (slower)",
     );
     process.exitCode = 2;
     return;

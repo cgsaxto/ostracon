@@ -26,8 +26,8 @@ export async function main(args: string[]): Promise<void> {
   const dbPath = valueAfter(args, "--db") ?? ".ostracon/index.db";
   if (!existsSync(dbPath)) {
     console.error(
-      `找不到索引：${dbPath}\n`
-      + "這支指令只讀不建。先跑一次索引，例如：\n"
+      `Index database not found: ${dbPath}\n`
+      + "This command is read-only and does not build indexes. Build an index first, e.g.:\n"
       + "  ostracon why '<path>:<symbol>' --repo <repo> --full\n"
       + "  ostracon evidence extract --db " + dbPath,
     );
@@ -48,9 +48,9 @@ export async function main(args: string[]): Promise<void> {
   }
 
   const { url } = await startUiServer({ dbPath, repoId, port });
-  if (scope === "lineage") console.log(`注意：${PARTIAL_INDEX_NOTICE}`);
-  console.log(`ostracon ui：${url}`);
-  console.log("只綁 127.0.0.1——資料庫裡是整個 repo 的歷史。Ctrl-C 結束。");
+  if (scope === "lineage") console.log(`Note: ${PARTIAL_INDEX_NOTICE}`);
+  console.log(`ostracon ui: ${url}`);
+  console.log("Bound to 127.0.0.1 only (database contains full repository history). Press Ctrl-C to stop.");
 }
 
 if (

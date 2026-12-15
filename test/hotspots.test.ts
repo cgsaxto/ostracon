@@ -145,8 +145,8 @@ describe("攪動熱點", () => {
     ];
     const text = renderHotspots(rows, { limit: 1 });
     // 母數是「排除測試檔之後」的 2，不是全部的 3，也不是被 limit 截成的 1。
-    assert.match(text, /^2 個宣告動過結構；以下是攪動最高的 1 個/m);
-    assert.match(text, /另有 1 條在測試檔裡/);
+    assert.match(text, /^2 declaration\(s\) had structural changes; showing top 1 churn hotspots/m);
+    assert.match(text, /1 additional entry\/entries in test files omitted/);
     assert.match(text, /src\/a\.ts:hot/);
     assert.doesNotMatch(text, /warm/, "limit 之外的不印");
   });
@@ -159,7 +159,7 @@ describe("攪動熱點", () => {
     assert.doesNotMatch(renderHotspots(rows, { limit: 5 }), /a\.spec\.ts/);
     const all = renderHotspots(rows, { limit: 5, includeTests: true });
     assert.match(all, /a\.spec\.ts:spec/);
-    assert.doesNotMatch(all, /另有 .* 在測試檔裡/, "全部都顯示時不該再報抑制");
+    assert.doesNotMatch(all, /additional entry\/entries in test files omitted/, "全部都顯示時不該再報抑制");
   });
 
   /**
@@ -223,12 +223,12 @@ describe("攪動熱點", () => {
   });
 
   it("已消亡的要標出來", () => {
-    assert.match(renderHotspots([row({ dead: true })], { limit: 5 }), /已消亡/);
-    assert.doesNotMatch(renderHotspots([row()], { limit: 5 }), /已消亡/);
+    assert.match(renderHotspots([row({ dead: true })], { limit: 5 }), /removed/);
+    assert.doesNotMatch(renderHotspots([row()], { limit: 5 }), /removed/);
   });
 
   it("沒有任何結構改動時說得清楚，不印一份空清單", () => {
-    assert.match(renderHotspots([], { limit: 5 }), /沒有任何宣告動過結構/);
+    assert.match(renderHotspots([], { limit: 5 }), /No declarations with structural changes found/);
   });
 });
 

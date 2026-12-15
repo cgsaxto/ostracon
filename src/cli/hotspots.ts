@@ -136,39 +136,39 @@ export function renderHotspots(
   const shown = eligible.slice(0, options.limit);
 
   if (shown.length === 0) {
-    return "沒有任何宣告動過結構。\n"
-      + "（若這個 repo 明明有歷史，先確認索引跑完了——這支指令會自己建索引。）";
+    return "No declarations with structural changes found.\n"
+      + "(If this repository has history, verify that indexing completed — this command builds the index automatically.)";
   }
 
   const out: string[] = [
-    `${thousands(eligible.length)} 個宣告動過結構；以下是攪動最高的 ${shown.length} 個`,
+    `${thousands(eligible.length)} declaration(s) had structural changes; showing top ${shown.length} churn hotspots`,
   ];
   if (hidden.length > 0) {
     out.push(
-      `（另有 ${hidden.length} 條在測試檔裡，那是測試骨架不是被重構的設計；`
-      + "要看的話加 --include-tests）",
+      `(${hidden.length} additional entry/entries in test files omitted as test scaffolding; `
+      + "pass --include-tests to include them)",
     );
   }
   out.push(
     "",
-    "「結構」是真的動到控制流或形狀的次數；「碰過」含完全沒變的那些"
-    + "（同一次 commit 動到同檔別處時也會重新觀察一遍）。",
+    "\"structural\" counts control-flow/shape edits; \"observed\" includes untouched re-observations "
+    + "(when another part of the same file changed in a commit).",
     "",
   );
   for (const [index, row] of shown.entries()) {
     const noise = row.observed === 0
       ? ""
-      : `　碰過 ${thousands(row.observed)} 次`;
+      : `  (${thousands(row.observed)} observed)`;
     out.push(
       `  ${String(index + 1).padStart(2)}. `
-      + `${thousands(row.structural).padStart(4)} 次結構改動${noise}`
-      + `　${row.days.toFixed(0)} 天${row.dead ? "　已消亡" : ""}`,
+      + `${thousands(row.structural).padStart(4)} structural${noise}`
+      + `  ${row.days.toFixed(0)}d${row.dead ? "  removed" : ""}`,
     );
     out.push(`      ${row.path}:${row.symbol}`);
-    out.push(`      ${row.firstAt.slice(0, 10)} → ${row.lastAt.slice(0, 10)}`);
+    out.push(`      ${row.firstAt.slice(0, 10)} -> ${row.lastAt.slice(0, 10)}`);
   }
   out.push("");
-  out.push("用 `why <path>:<symbol> --full` 看任何一條的完整時間軸。");
+  out.push("Run `ostracon why <path>:<symbol> --full` to inspect any declaration's full timeline.");
   return out.join("\n");
 }
 
@@ -225,7 +225,7 @@ export async function main(args: string[]): Promise<void> {
   const rawLimit = valueAfter(args, "--limit");
   const limit = rawLimit === undefined ? 20 : Number(rawLimit);
   if (!Number.isInteger(limit) || limit <= 0) {
-    console.error("--limit 需要正整數");
+    console.error("--limit must be a positive integer");
     process.exitCode = 2;
     return;
   }

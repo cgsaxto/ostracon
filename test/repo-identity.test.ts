@@ -91,7 +91,7 @@ describe("repo 的身分", () => {
     assert.deepEqual(repoRows(dbPath), [canonicalRepoPath(repo)], "只該有一列 repo");
     assert.equal(second, first, "同一個問題、兩種拼法，答案必須逐字相同");
     // 假斷層是這條測試真正要擋的東西，單獨斷言一次讓失敗訊息說得清楚。
-    assert.doesNotMatch(second, /不同的實體/);
+    assert.doesNotMatch(second, /distinct entities/);
   });
 
   it("**清不掉的重複列也不得汙染答案**", () => {

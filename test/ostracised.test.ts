@@ -78,8 +78,8 @@ describe("renderOstracised（純函式）", () => {
       listRow({ strength: "A", symbol: "確證的" }),
       listRow({ strength: "C", method: "trajectory", symbol: "疑似的" }),
     ]);
-    assert.match(text, /A 確證（1）/);
-    assert.match(text, /C 疑似（1）：僅生命週期符合，未經證實，不得當成結論/);
+    assert.match(text, /Grade A verified \(1\)/);
+    assert.match(text, /Grade C suspected \(1\): lifecycle match only, unverified/);
     assert.ok(
       text.indexOf("確證的") < text.indexOf("疑似的"),
       "A 段必須在 C 段之前",
@@ -88,19 +88,19 @@ describe("renderOstracised（純函式）", () => {
 
   it("空清單要說明那通常是語料的性質，不是查詢失敗", () => {
     const text = renderOstracised([]);
-    assert.match(text, /沒有找到被推翻的做法/);
-    assert.match(text, /語料/);
+    assert.match(text, /No ostracised approaches found/);
+    assert.match(text, /corpus/);
   });
 
   it("**過濾時標頭不得暗示沒查的那一段是零**", () => {
     // `--strength C` 印出「A 確證 0」會被讀成「這個 repo 沒有 A 級的」，
     // 但實際上 create-t3-app 有 71 條。沒查與沒有是兩件事。
     const text = renderOstracised([listRow({ strength: "C" })], { strength: "C" });
-    assert.match(text, /1 個 C 級的紀錄（已用 --strength 過濾）/);
-    assert.doesNotMatch(text, /A 確證 0/);
+    assert.match(text, /1 Grade C entry\/entries \(filtered via --strength\)/);
+    assert.doesNotMatch(text, /Grade A verified: 0/);
     const empty = renderOstracised([], { strength: "A" });
-    assert.match(empty, /沒有 A 級的紀錄/);
-    assert.doesNotMatch(empty, /語料/, "過濾出空集合不代表語料沒有痕跡");
+    assert.match(empty, /No Grade A entries found/);
+    assert.doesNotMatch(empty, /corpus/, "過濾出空集合不代表語料沒有痕跡");
   });
 
   it("每一條都給得出 why 的座標，否則名單點不進去", () => {
@@ -137,8 +137,8 @@ describe("已消失的構造：定址與清單", () => {
     const text = await why(repo, "src/tried.ts:experimentalCache", dbPath, tip, {
       full: true,
     });
-    assert.match(text, /已經不存在/, "不說的話會被讀成「這個檔案還在」");
-    assert.match(text, /這個做法被推翻了/);
+    assert.match(text, /no longer exists/, "不說的話會被讀成「這個檔案還在」");
+    assert.match(text, /Ostracised approach/);
   });
 
   it("**路徑被刪除後又重建時，兩條血緣都要列出**，不替使用者挑一條", async () => {
@@ -166,8 +166,8 @@ describe("已消失的構造：定址與清單", () => {
     const text = await why(repo, "src/twice.ts:experimentalCache", dbPath, tip, {
       full: true,
     });
-    assert.match(text, /2 條血緣先後佔用過/);
-    assert.match(text, /不替你挑一條/);
+    assert.match(text, /occupied by 2 distinct path lineages/);
+    assert.match(text, /All lineages are listed below/);
     // 兩條血緣各自的 entity 都要出現，一條都不能被吃掉。
     assert.equal(
       text.match(/^entity /gm)?.length,
@@ -192,8 +192,8 @@ describe("已消失的構造：定址與清單", () => {
     const text = await why(repo, "src/live.ts:experimentalCache", dbPath, tip, {
       full: true,
     });
-    assert.doesNotMatch(text, /已經不存在/);
-    assert.doesNotMatch(text, /血緣先後佔用/);
+    assert.doesNotMatch(text, /no longer exists/);
+    assert.doesNotMatch(text, /distinct path lineages/);
   });
 
   it("清單依強度分組並可過濾，排序是確定的", async () => {
@@ -284,7 +284,7 @@ describe("名單的排序與測試檔", () => {
       row({ symbol: "realThing" }),
       row({ path: "packages/x/__tests__/render.spec.ts", symbol: "App.render" }),
     ]);
-    assert.match(out, /另有 1 條在測試檔裡/);
+    assert.match(out, /1 additional entry\/entries in test files omitted/);
     assert.match(out, /--include-tests/);
   });
 
@@ -297,8 +297,8 @@ describe("名單的排序與測試檔", () => {
     const out = renderOstracised([
       row({ path: "src/__tests__/a.spec.ts", symbol: "App.render" }),
     ]);
-    assert.match(out, /沒有找到被推翻的做法/);
-    assert.match(out, /另有 1 條在測試檔裡/);
+    assert.match(out, /No ostracised approaches found/);
+    assert.match(out, /1 additional entry\/entries in test files omitted/);
   });
 
   it("測試檔的判準只認路徑上的測試位置", () => {

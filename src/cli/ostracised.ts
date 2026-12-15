@@ -141,17 +141,12 @@ export const isTestDeclaration = (row: OstracisedRow): boolean =>
 
 const METHOD_LABEL: Record<ExcursionMethod, string> = {
   git_revert: "revert",
-  inverse_diff: "移除的與加入的逐字相同",
-  short_lifecycle: "只出現一次",
-  trajectory: "改過幾次才移除",
+  inverse_diff: "removed verbatim as added",
+  short_lifecycle: "seen once",
+  trajectory: "edited then removed",
 };
 
-/**
- * 純函式：把名單轉成可讀文字。不碰資料庫，方便測試。
- *
- * `filtered` 必須傳，否則標頭會把「這一趟沒查」印成「這個 repo 沒有」——
- * `--strength C` 時印出「A 確證 0」會讓使用者以為沒有 A 級的，而實際上有 71 條。
- */
+/** Pure renderer: format ostracised declarations as human-readable text. */
 export function renderOstracised(
   rows: OstracisedRow[],
   filter?: { strength?: ExcursionStrength; includeTests?: boolean },
@@ -165,16 +160,16 @@ export function renderOstracised(
     : rows.filter((row) => !isTestDeclaration(row));
   const testNote = hidden.length === 0
     ? []
-    : [`（另有 ${hidden.length} 條在測試檔裡，那是測試骨架不是被推翻的做法；`
-      + `要看的話加 --include-tests）`];
+    : [`(${hidden.length} additional entry/entries in test files omitted as test scaffolding; `
+      + `pass --include-tests to include them)`];
   rows = shown;
   if (rows.length === 0) {
     return [
       only === undefined
-        ? "沒有找到被推翻的做法。\n"
-          + "（這通常代表語料本身沒有這種痕跡，不是查詢失敗——"
-          + "單人專案與長期維護的專案在這件事上差很多。）"
-        : `沒有 ${only} 級的紀錄。拿掉 --strength 看完整名單。`,
+        ? "No ostracised approaches found.\n"
+          + "(This usually reflects the corpus itself rather than a query failure — "
+          + "small single-author repos differ greatly from long-lived projects.)"
+        : `No Grade ${only} entries found. Remove --strength to view the full list.`,
       ...testNote,
     ].join("\n");
   }
@@ -182,39 +177,36 @@ export function renderOstracised(
   if (only === undefined) {
     const a = rows.filter((r) => r.strength === "A").length;
     out.push(
-      `${rows.length} 個曾經存在、後來被整段移除的宣告`
-        + `（A 確證 ${a}｜C 疑似 ${rows.length - a}）`,
+      `${rows.length} declaration(s) introduced and later removed in full`
+        + ` (Grade A verified: ${a} | Grade C suspected: ${rows.length - a})`,
     );
   } else {
-    // 只報這一段的數量，不對沒查的那一段做任何暗示。
-    out.push(`${rows.length} 個 ${only} 級的紀錄（已用 --strength 過濾）`);
+    out.push(`${rows.length} Grade ${only} entry/entries (filtered via --strength)`);
   }
   out.push(...testNote);
-  // A 與 C 的證據強度差一個等級，混在同一份清單裡而不分段，等於把疑似
-  // 當成確證呈現。分段之後 C 那一段可以整段標一次「疑似」。
   out.push("");
   for (const strength of ["A", "C"] as const) {
     const group = rows.filter((r) => r.strength === strength);
     if (group.length === 0) continue;
     out.push(
       strength === "A"
-        ? `── A 確證（${group.length}）：結構上可獨立驗證`
-        : `── C 疑似（${group.length}）：僅生命週期符合，未經證實，不得當成結論`,
+        ? `-- Grade A verified (${group.length}): structurally verifiable`
+        : `-- Grade C suspected (${group.length}): lifecycle match only, unverified`,
     );
     for (const row of group) {
       out.push(
-        `  ${row.durationDays.toFixed(0).padStart(5)} 天  `
+        `  ${row.durationDays.toFixed(0).padStart(5)}d  `
           + `${row.path}:${row.symbol}`,
       );
       out.push(
-        `          ${row.bornAt.slice(0, 10)} → ${row.diedAt.slice(0, 10)}`
-          + `　${row.diedSha.slice(0, 10)}　${METHOD_LABEL[row.method]}`,
+        `          ${row.bornAt.slice(0, 10)} -> ${row.diedAt.slice(0, 10)}`
+          + `  ${row.diedSha.slice(0, 10)}  ${METHOD_LABEL[row.method]}`,
       );
       out.push(`          ${row.diedSubject}`);
     }
     out.push("");
   }
-  out.push("用 `why <path>:<symbol> --full` 看任何一條的完整時間軸。");
+  out.push("Run `ostracon why <path>:<symbol> --full` to inspect any entry's full timeline.");
   return out.join("\n");
 }
 
@@ -273,7 +265,7 @@ export async function main(args: string[]): Promise<void> {
   const includeTests = args.includes("--include-tests");
   const raw = valueAfter(args, "--strength");
   if (raw !== undefined && raw !== "A" && raw !== "C") {
-    console.error("--strength 只接受 A 或 C（B 級需要文字證據，目前刻意不做）");
+    console.error("--strength accepts only A or C (Grade B requires textual attribution and is intentionally omitted)");
     process.exitCode = 2;
     return;
   }

@@ -42,7 +42,7 @@ describe("renderTimeline（純函式）", () => {
       [row({ tier: "L3c", ambiguitySize: 4 })],
     );
     assert.match(text, /L3c/);
-    assert.match(text, /4 個等價候選/, "有歧義就必須說出來，不能藏起來");
+    assert.match(text, /4 equivalent candidates/, "有歧義就必須說出來，不能藏起來");
   });
 
   it("唯一候選時不顯示歧義數字，避免雜訊", () => {
@@ -51,7 +51,7 @@ describe("renderTimeline（純函式）", () => {
       [row({ tier: "L1", ambiguitySize: 1 })],
     );
     assert.match(text, /\[L1\]/);
-    assert.doesNotMatch(text, /等價候選/);
+    assert.doesNotMatch(text, /equivalent candidates/);
   });
 
   it("誕生沒有 tier，不得硬印一個", () => {
@@ -59,7 +59,7 @@ describe("renderTimeline（純函式）", () => {
       { path: "src/a.ts", symbol: "f", stableKey: "0".repeat(64) },
       [row({ changeLevel: "birth", tier: null, ambiguitySize: null })],
     );
-    assert.match(text, /誕生/);
+    assert.match(text, /\bbirth\b/);
     assert.doesNotMatch(text, /\[/);
   });
 
@@ -71,8 +71,8 @@ describe("renderTimeline（純函式）", () => {
         row({ symbol: "neo", shortSha: "bbbbbbbbbb", tier: "L4" }),
       ],
     );
-    assert.match(text, /現在叫 neo/);
-    assert.match(text, /改名：old → neo/);
+    assert.match(text, /currently named neo/);
+    assert.match(text, /Renamed: old -> neo/);
   });
 
   it("沒有任何改動時明說，不回傳空字串", () => {
@@ -80,7 +80,7 @@ describe("renderTimeline（純函式）", () => {
       { path: "src/a.ts", symbol: "f", stableKey: "0".repeat(64) },
       [],
     );
-    assert.match(text, /沒有找到任何改動/);
+    assert.match(text, /No observations found/);
   });
 
   it("A 級迂迴可以直述，並說出判定依據", () => {
@@ -95,10 +95,10 @@ describe("renderTimeline（純函式）", () => {
         survivingNamesakes: [],
       },
     );
-    assert.match(text, /這個做法被推翻了/);
-    assert.match(text, /212\.5 天/);
-    assert.match(text, /逐字相同/, "判定依據要說人話，不能只印 method 欄位");
-    assert.doesNotMatch(text, /疑似/, "A 是確證，標成疑似會低估自己的證據");
+    assert.match(text, /Ostracised approach/);
+    assert.match(text, /212\.5 days/);
+    assert.match(text, /verbatim identical/, "判定依據要說人話，不能只印 method 欄位");
+    assert.doesNotMatch(text, /Suspected/, "A 是確證，標成疑似會低估自己的證據");
   });
 
   it("**C 級必須標「疑似」**，不得寫成結論", () => {
@@ -115,11 +115,11 @@ describe("renderTimeline（純函式）", () => {
         survivingNamesakes: [],
       },
     );
-    assert.match(text, /疑似被推翻/);
-    assert.match(text, /未經證實/);
+    assert.match(text, /Suspected ostracised approach/);
+    assert.match(text, /unverified/);
     assert.doesNotMatch(
       text,
-      /^這個做法被推翻了/m,
+      /^Ostracised approach/m,
       "C 級不得出現與 A 級相同的斷定句",
     );
   });
@@ -139,8 +139,8 @@ describe("renderTimeline（純函式）", () => {
         survivingNamesakes: ["src/new.ts"],
       },
     );
-    assert.match(text, /仍存在於 src\/new\.ts/);
-    assert.match(text, /不必然是這個想法/);
+    assert.match(text, /still exists in src\/new\.ts/);
+    assert.match(text, /not necessarily the underlying idea/);
   });
 
   it("同名者太多時只列前三個並給總數，不把 39 條路徑倒進終端機", () => {
@@ -157,9 +157,9 @@ describe("renderTimeline（純函式）", () => {
         survivingNamesakes: paths,
       },
     );
-    assert.match(text, /等 39 處/);
+    assert.match(text, /39 total/);
     assert.doesNotMatch(text, /p38\.tsx/, "第 39 條不該被印出來");
-    assert.match(text, /p0\.tsx、src\/p1\.tsx、src\/p2\.tsx/);
+    assert.match(text, /p0\.tsx, src\/p1\.tsx, src\/p2\.tsx/);
   });
 
   it("沒跑全 repo 就說不知道，不得沉默", () => {
@@ -169,9 +169,9 @@ describe("renderTimeline（純函式）", () => {
       [row({ changeLevel: "death" })],
       { kind: "needs-full-scan" },
     );
-    assert.match(text, /還無法判斷/);
+    assert.match(text, /cannot be determined yet/);
     assert.match(text, /--full/);
-    assert.doesNotMatch(text, /被推翻了/);
+    assert.doesNotMatch(text, /Ostracised approach/);
   });
 
   it("**無變更的列不得出現理由引文**——那是斷言一個不存在的因果", () => {
@@ -248,8 +248,8 @@ describe("renderTimeline（純函式）", () => {
         }),
       ],
     );
-    assert.match(text, /另有 2 次改動的 commit 帶著 2 則 PR／issue/, "commit 數與去重後的討論串數要分開算");
-    assert.match(text, /沒有修改到這個實體/);
+    assert.match(text, /2 other commit\(s\) carried 2 PR\/issue thread\(s\)/, "commit 數與去重後的討論串數要分開算");
+    assert.match(text, /did not modify this entity/);
   });
 
   it("**只有 commit message 理由被抑制時，標頭一樣要交代**", () => {
@@ -263,9 +263,9 @@ describe("renderTimeline（純函式）", () => {
         row({ shortSha: "bbbbbbbbbb", changeLevel: "none", suppressedStatedQuotes: 2 }),
       ],
     );
-    assert.match(text, /另有 1 次改動的 commit/);
-    assert.match(text, /2 段 commit message 理由/);
-    assert.doesNotMatch(text, /PR／issue/, "沒有參照就不該提參照");
+    assert.match(text, /1 other commit\(s\)/);
+    assert.match(text, /2 commit-message rationale\(s\)/);
+    assert.doesNotMatch(text, /PR\/issue/, "沒有參照就不該提參照");
   });
 
   it("stated 被抑制時要數對條數", () => {
@@ -282,7 +282,7 @@ describe("renderTimeline（純函式）", () => {
       { path: "src/a.ts", symbol: "f", stableKey: "0".repeat(64) },
       [row({ changeLevel: "shape" })],
     );
-    assert.doesNotMatch(text, /另有|沒有修改到/);
+    assert.doesNotMatch(text, /other commit|did not modify/);
   });
 
   it("沒有迂迴時完全不提，不留下暗示", () => {
@@ -290,7 +290,7 @@ describe("renderTimeline（純函式）", () => {
       { path: "src/a.ts", symbol: "f", stableKey: "0".repeat(64) },
       [row()],
     );
-    assert.doesNotMatch(text, /推翻|疑似|--full/);
+    assert.doesNotMatch(text, /Ostracised|Suspected|--full/);
   });
 });
 
@@ -352,11 +352,11 @@ export function compute(input: number): number {
     const text = await why(repo, "src/a.ts:compute", dbPath, "HEAD");
 
     // 兩個實體：舊的 compute（後來叫 computeCore）與新的轉呼叫 compute。
-    assert.match(text, /2 個不同的實體/, "slot 延續但血緣斷開時必須說清楚");
-    assert.match(text, /改名：compute → computeCore/);
-    assert.match(text, /局部變數改名/, "token 層必須被辨識出來");
+    assert.match(text, /2 distinct entities/, "slot 延續但血緣斷開時必須說清楚");
+    assert.match(text, /Renamed: compute -> computeCore/);
+    assert.match(text, /local-rename/, "token 層必須被辨識出來");
     assert.equal(
-      (text.match(/誕生/g) ?? []).length,
+      (text.match(/\bbirth\b/g) ?? []).length,
       2,
       "兩個實體各誕生一次；同一個實體不得誕生兩次",
     );
@@ -440,8 +440,8 @@ export function compute(input: number): number {
     db.close();
 
     const text = await why(repo, "src/a.ts:compute", dbPath, "HEAD");
-    assert.equal((text.match(/關聯「/g) ?? []).length, 1, "同一 PR 只呈現一份獨立證據");
-    assert.match(text, /PR #7；message_ref 0\.9；另有 1 則同串留言/);
+    assert.equal((text.match(/Linked: "/g) ?? []).length, 1, "同一 PR 只呈現一份獨立證據");
+    assert.match(text, /PR #7; message_ref 0\.9; 1 more comment\(s\) in thread/);
 
     const verify = new DatabaseSync(dbPath);
     const evidence = verify.prepare(
@@ -455,13 +455,13 @@ export function compute(input: number): number {
     verify.close();
 
     const afterEdit = await why(repo, "src/a.ts:compute", dbPath, "HEAD");
-    assert.doesNotMatch(afterEdit, /關聯「/, "body hash 已變的 stale evidence 不得繼續呈現");
+    assert.doesNotMatch(afterEdit, /Linked: "/, "body hash 已變的 stale evidence 不得繼續呈現");
   });
 
   it("找不到符號時說明，而不是丟出例外或印空白", async () => {
     const dbPath = path.join(dbDir, "index2.db");
     const text = await why(repo, "src/a.ts:nonexistent", dbPath, "HEAD");
-    assert.match(text, /沒有這個符號/);
+    assert.match(text, /Symbol not found in this path lineage/);
   });
 });
 
@@ -471,7 +471,7 @@ describe("時間軸顯示已驗證的理由", () => {
       { path: "src/a.ts", symbol: "f", stableKey: "0".repeat(64) },
       [row({ rationale: "to prevent quota burn" })],
     );
-    assert.match(text, /理由「to prevent quota burn」/);
+    assert.match(text, /Rationale: "to prevent quota burn"/);
     assert.match(text, /commit 標題/, "subject 仍然要在，兩者不可混為一談");
   });
 
@@ -480,8 +480,8 @@ describe("時間軸顯示已驗證的理由", () => {
       { path: "src/a.ts", symbol: "f", stableKey: "0".repeat(64) },
       [row({ rationale: "第一個理由\u001f第二個理由" })],
     );
-    assert.match(text, /理由「第一個理由」/);
-    assert.match(text, /理由「第二個理由」/);
+    assert.match(text, /Rationale: "第一個理由"/);
+    assert.match(text, /Rationale: "第二個理由"/);
   });
 
   it("沒有理由就完全不提——不替 commit 編一個", () => {
@@ -489,7 +489,7 @@ describe("時間軸顯示已驗證的理由", () => {
       { path: "src/a.ts", symbol: "f", stableKey: "0".repeat(64) },
       [row({ rationale: null })],
     );
-    assert.doesNotMatch(text, /理由/);
+    assert.doesNotMatch(text, /Rationale:/);
   });
 
   it("linked 與 stated 視覺分開，且顯示關聯方法與強度", () => {
@@ -507,10 +507,10 @@ describe("時間軸顯示已驗證的理由", () => {
         }],
       })],
     );
-    assert.match(text, /關聯「because workers share the same budget」/);
-    assert.match(text, /PR #7；message_ref 0\.9/);
-    assert.match(text, /另有 2 則同串留言/);
-    assert.doesNotMatch(text, /理由「because workers/, "linked 不得偽裝成作者自己的 stated 理由");
+    assert.match(text, /Linked: "because workers share the same budget"/);
+    assert.match(text, /PR #7; message_ref 0\.9/);
+    assert.match(text, /2 more comment\(s\) in thread/);
+    assert.doesNotMatch(text, /Rationale: "because workers/, "linked 不得偽裝成作者自己的 stated 理由");
   });
 });
 
@@ -566,15 +566,15 @@ describe("why 的呈現接線（真實 git，完整路徑）", () => {
 
     assert.doesNotMatch(
       text,
-      /理由「/,
+      /Rationale: "/,
       "target 在那個 commit 沒有變更，不得掛上該 commit 的理由",
     );
     assert.match(
       text,
-      /另有 1 次改動的 commit 帶著 1 段 commit message 理由/,
+      /1 other commit\(s\) carried 1 commit-message rationale\(s\)/,
       "抑制不得靜默——標頭要說出丟掉了什麼",
     );
-    assert.match(text, /沒有修改到這個實體/);
+    assert.match(text, /did not modify this entity/);
   });
 
   it("**同名存活者的提示必須真的出現在輸出裡**", async () => {
@@ -599,15 +599,15 @@ describe("why 的呈現接線（真實 git，完整路徑）", () => {
     // 迂迴偵測只在全 repo pass 之後跑——守門在單一血緣下是瞎的。
     const text = await why(repo, "src/old.ts:handler", dbPath, "HEAD", { full: true });
 
-    assert.match(text, /這個做法被推翻了/, "測試前提：這必須先是一條 A 級迂迴");
+    assert.match(text, /Ostracised approach/, "測試前提：這必須先是一條 A 級迂迴");
     assert.match(
       text,
-      /仍存在於 src\/new\.ts/,
+      /still exists in src\/new\.ts/,
       "同名存活者必須被列出，否則「實作被換掉」會被讀成「概念被放棄」",
     );
     assert.match(
       text,
-      /不必然是這個想法/,
+      /not necessarily the underlying idea/,
       "措辭必須保留不確定性——這是純名稱比對，不是語意判定",
     );
   });
@@ -622,7 +622,7 @@ describe("整批理由在 CLI 上也要標出來", () => {
       { path: "src/a.ts", symbol: "alpha", stableKey: "k" },
       [row({ rationale: "to avoid the cycle.", affectedEntities: 33 })],
     );
-    assert.match(out, /理由「to avoid the cycle\.」（整批：這次 commit 同時改了 33 處）/);
+    assert.match(out, /Rationale: "to avoid the cycle\." \(batch: commit modified 33 declarations\)/);
   });
 
   it("只影響一處時不加註", () => {
@@ -630,7 +630,7 @@ describe("整批理由在 CLI 上也要標出來", () => {
       { path: "src/a.ts", symbol: "alpha", stableKey: "k" },
       [row({ rationale: "to avoid the cycle.", affectedEntities: 1 })],
     );
-    assert.match(out, /理由「to avoid the cycle\.」$/m);
-    assert.doesNotMatch(out, /整批/);
+    assert.match(out, /Rationale: "to avoid the cycle\."$/m);
+    assert.doesNotMatch(out, /\(batch:/);
   });
 });

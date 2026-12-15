@@ -19,7 +19,7 @@ export async function main(args: string[]): Promise<void> {
   const replayDir = valueAfter(args, "--replay-dir");
   if (!dbPath || (recordDir && replayDir)) {
     console.error(
-      "用法：ostracon evidence linked --db <file> [--repo-id <n>] "
+      "Usage: ostracon evidence linked --db <file> [--repo-id <n>] "
         + "[--record-dir fixtures/http | --replay-dir fixtures/http]",
     );
     process.exitCode = 2;
@@ -28,7 +28,7 @@ export async function main(args: string[]): Promise<void> {
 
   const token = process.env.GITHUB_TOKEN;
   if (!replayDir && !token) {
-    console.log("未設定 GITHUB_TOKEN；略過 linked 層（其餘索引不受影響）");
+    console.log("GITHUB_TOKEN is not set; skipping linked layer (remaining index is unaffected)");
     return;
   }
 

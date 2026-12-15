@@ -1,6 +1,7 @@
 name: CI
 
-# Enforces strict CI gates: typecheck, unit/contract tests, golden-corpus regression baselines, and package smoke tests.
+# Enforces strict CI gates: FTS5 check, typecheck, unit/contract tests,
+# per-case regression checks against five golden corpora, and packaged CLI/UI smoke tests.
 on:
   push:
     branches: [main]
@@ -11,10 +12,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      # **fetch-depth: 0 是必要的，不是保險。** actions/checkout 預設只抓 1 個
-      # commit，而淺層 clone 的截斷點會被索引器當成「誕生」——所以索引器現在
-      # 直接拒絕淺層 repo，下面的封裝冒煙測試會對本 workspace 跑一次 why。
-      # 在加上這道偵測之前，那個冒煙測試一直在對一段截斷過的歷史跑。
+      # fetch-depth: 0 is mandatory: Ostracon refuses shallow clones because truncated
+      # git history produces false entity births, and the package smoke test runs against this repo.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -26,35 +25,27 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      # **這一步必須在最前面。** 沒有 FTS5 的話整個 schema 建不起來，而 SQLite
-      # 只會回 `no such module: fts5`——那個訊息不會告訴任何人原因。
-      # 與其讓後面的步驟以難懂的方式崩掉，不如在這裡明確失敗。
-      - name: 檢查內建 SQLite 是否含 FTS5
+      # Fail fast if the Node build's built-in SQLite lacks FTS5 (required by schema.sql).
+      - name: Check built-in SQLite FTS5 support
         run: |
           node -e "new (require('node:sqlite').DatabaseSync)(':memory:').exec('CREATE VIRTUAL TABLE t USING fts5(x)')" \
-            || { echo "::error::這個 Node build 的內建 SQLite 沒有 FTS5，完整 schema 建不起來"; exit 1; }
+            || { echo "::error::This Node.js build's built-in SQLite lacks FTS5; full schema cannot initialize"; exit 1; }
           node -v
 
       - run: pnpm install --frozen-lockfile
 
-      # 與 pnpm test 重複跑一次 tsc，是為了讓「型別錯誤」與「測試失敗」在
-      # CI 介面上是兩個分開的紅點。多花幾秒換到的是可讀性。
-      - name: 型別檢查（零錯誤是硬門檻）
+      - name: Typecheck (zero errors required)
         run: pnpm typecheck
 
-      - name: 單元測試
+      - name: Unit and frontend contract tests
         run: pnpm test
 
-      # 語料座標（clone_url + index_until）的唯一真相在 fixture 裡。CI 不另外抄一份
-      # SHA——抄了就會有兩份、遲早分岔，而且沒有人會發現。corpus:fetch 會驗證
-      # 取回的 HEAD 確實等於 fixture 指定的 commit，不符就硬失敗。
-      - name: 取得語料（座標讀自 fixture）
+      # Corpus URLs and pinned commits live solely in fixtures/*.yaml; corpus:fetch verifies HEAD.
+      - name: Fetch pinned golden corpora
         run: pnpm corpus:fetch -- --dir "$RUNNER_TEMP/corpora"
 
-      # 迴歸閘門是**逐案例**比對 baseline，不比對彙總率：覆蓋率上升時本來 missing
-      # 的案例會開始被評估、其中一部分必然 fail，那是新資訊不是退步。
-      # 只有「baseline 裡 pass 的案例變成 fail 或 missing」才會讓這一步失敗。
-      - name: 黃金測試集 — Osiris
+      # Per-case baseline regression gate (only pass -> fail/missing on hard/adversarial cases fails CI).
+      - name: Golden suite — Osiris
         run: |
           pnpm golden:index -- --repo "$RUNNER_TEMP/corpora/osiris" \
             --fixture fixtures/osiris.yaml --db "$RUNNER_TEMP/osiris.db"
@@ -63,10 +54,7 @@ jobs:
             --baseline fixtures/baselines/osiris.json \
             --report "$RUNNER_TEMP/golden-osiris.json"
 
-      # 搬移守門只有在真實語料上才守得住：它要分辨「內容搬到別的檔案」與
-      # 「內容真的離開了 repo」，而受控 repo 造不出跨越多個子專案的搬移。
-      # 代價是這一步要 clone 1,378 個 commit 並跑全 repo pass（約 15 秒）。
-      - name: 黃金測試集 — create-t3-app（搬移守門）
+      - name: Golden suite — create-t3-app (move guard)
         run: |
           pnpm golden:index -- --repo "$RUNNER_TEMP/corpora/create-t3-app" \
             --fixture fixtures/create-t3-app.yaml --db "$RUNNER_TEMP/t3.db"
@@ -75,15 +63,7 @@ jobs:
             --baseline fixtures/baselines/create-t3-app.json \
             --report "$RUNNER_TEMP/golden-t3.json"
 
-      # Osiris 與 create-t3-app 在好幾個指標上剛好落在同一側，於是一整類缺陷可以
-      # 活很久：兩套的理由全在單行主旨上（硬換行截斷 0%，而 vuejs/core 是 24.2%）、
-      # 兩套幾乎沒有「宣告死而復生」的形狀（`death_commit_id` 停在第一次死亡的
-      # 缺陷在它們身上是 0 與 1 筆，vuejs/core 是 176 筆）。這一步就是補那一側。
-      #
-      # `index_until` 釘在 topo 900 而不是 HEAD：要釘的現象都在早期，而且這份
-      # fixture 沒有 excursion 案例，所以 golden:index 不跑全 repo pass——實測
-      # 0.7 秒。閘門的價值來自它擋不擋得下退步，不是來自索引了多少歷史。
-      - name: 黃金測試集 — vuejs/core（另一側的語料）
+      - name: Golden suite — vuejs/core (multiline quotes & resurrection)
         run: |
           pnpm golden:index -- --repo "$RUNNER_TEMP/corpora/vue-core" \
             --fixture fixtures/vue-core.yaml --db "$RUNNER_TEMP/vue.db"
@@ -92,19 +72,7 @@ jobs:
             --baseline fixtures/baselines/vue-core.json \
             --report "$RUNNER_TEMP/golden-vue.json"
 
-      # **在這一步之前，整道閘門只有 TypeScript 語料。** W5 加 Python 的論點是
-      # 「加新語言＝新增一份剖面，匹配器／雜湊／圖遍歷／增量索引一處都不動」，
-      # 而那個論點原本只有一次手跑 psf/requests 的量測撐著——不可重跑、不進 CI。
-      # 剖面被改壞的話，四套 TypeScript 語料逐位元不變，閘門一聲不響。
-      #
-      # 四條案例都驗過會咬：把 `comment` 移出 commentTypes → 註解案例 raw 變 shape；
-      # 把 `string` 加進去 → docstring 案例 alpha 變 raw；拿掉 alpha_self 的自身
-      # 名稱正規化 → 改名案例 L3b 掉到 L4；拿掉 class_definition → 方法失去類別名
-      # 前綴，兩條案例直接 missing。
-      #
-      # `index_until` 釘在 1,744 個 commit；lineage 與 change_level 案例只需要
-      # 錨點檔案，實測 materialize 2.8 秒。
-      - name: 黃金測試集 — psf/requests（Python 剖面）
+      - name: Golden suite — psf/requests (Python profile)
         run: |
           pnpm golden:index -- --repo "$RUNNER_TEMP/corpora/requests" \
             --fixture fixtures/requests.yaml --db "$RUNNER_TEMP/requests.db"
@@ -113,7 +81,7 @@ jobs:
             --baseline fixtures/baselines/requests.json \
             --report "$RUNNER_TEMP/golden-requests.json"
 
-      - name: 黃金測試集 — 受控 fixture
+      - name: Golden suite — controlled TypeScript fixture
         run: |
           pnpm golden:index -- --repo "$RUNNER_TEMP/corpora/controlled-typescript" \
             --fixture fixtures/controlled-typescript.yaml \
@@ -123,127 +91,81 @@ jobs:
             --baseline fixtures/baselines/controlled-typescript.json \
             --report "$RUNNER_TEMP/golden-controlled.json"
 
-      # 建置壞掉不會被上面任何一步發現——開發與測試都走 strip-types，不碰 tsc emit。
-      # 所以要在這裡真的打包一次、在封裝外安裝、實際執行，證明發布出去的東西能跑。
-      # 前端是獨立的 npm 專案（自己的 lockfile 與相依樹），不是 pnpm workspace
-      # 成員——那是刻意的：React 那棵樹不該滲進後端。`pnpm run build` 會連它
-      # 一起建（build:ui 會先 npm ci）。
-      - name: 建置並冒煙測試封裝
+      # Pack the npm tarball, install it outside the repo, and verify CLI, UI server,
+      # offline bundled fonts/assets, static export, and subpath deployment behavior.
+      - name: Build and smoke-test packed npm artifact
         run: |
           pnpm run build
-          test -f dist/ui/app/index.html || { echo "::error::前端沒有被建進 dist/ui/app"; exit 1; }
-          # **不連外是承諾，不是預設值。** 字體改成隨套件攜帶之後，成品裡不該
-          # 再出現任何 http(s) 位址；漏一條 @import 就會讓離線環境退回系統字體，
-          # 而那不會有任何東西報錯。
+          test -f dist/ui/app/index.html || { echo "::error::Frontend was not built into dist/ui/app"; exit 1; }
           ! grep -rohE 'https?://[^"'"'"')]*' dist/ui/app/index.html dist/ui/app/assets/*.css \
-            || { echo "::error::前端成品含外部資源"; exit 1; }
+            || { echo "::error::Built frontend bundle references external network resources"; exit 1; }
           npm pack --silent
           mkdir -p "$RUNNER_TEMP/pkg" && cd "$RUNNER_TEMP/pkg"
           npm init -y >/dev/null
           npm install --silent "$GITHUB_WORKSPACE"/ostracon-*.tgz
           ./node_modules/.bin/ostracon --version
-          # 完整跑一次 why：這會驗到 db/schema.sql 與 tree-sitter wasm
-          # 在「安裝後的位置」解析得到——在原始碼樹裡跑是驗不到的。
-          #
-          # **schema 的相對路徑是這一步真正在守的東西。** 讀 schema 的程式碼
-          # 從 `cli/` 搬到 `git/persist.ts` 過一次，而 `../../db/schema.sql`
-          # 在 `dist/` 裡的深度剛好不變——那是巧合不是保證，下次搬就未必。
           ./node_modules/.bin/ostracon why 'src/match/signature.ts:modMulAdd' \
             --repo "$GITHUB_WORKSPACE" --db "$RUNNER_TEMP/smoke.db" \
             | grep -q modMulAdd
-          # 每一支子指令都要有人走過一次：`why` 走的是快路徑，`hotspots` 走的是
-          # 全 repo pass，兩者的失敗方式不同（前者不會碰 indexRepoStructure）。
           ./node_modules/.bin/ostracon hotspots \
             --repo "$GITHUB_WORKSPACE" --db "$RUNNER_TEMP/smoke-hot.db" --limit 5 \
-            | grep -q '次結構改動'
-          # **前端資產在「安裝後的位置」解析得到嗎。** `dist/ui/app` 的相對路徑
-          # 在開發與安裝後剛好同深度——那是巧合不是保證，與 db/schema.sql 同一個
-          # 教訓。所以要真的起伺服器抓一次，不能只檢查檔案在 tarball 裡。
-          #
-          # **每一個抽出來的變數都要先確認不是空的。** 這一段原本用
-          # `grep -oE '/assets/[^)]*woff2'` 去 CSS 裡找字體，而 CSS 寫的是
-          # `url(./xxx.woff2)`（相對於 CSS 自己所在的目錄，沒有 /assets/ 前綴）
-          # ——抓到空字串，接著 `curl "$BASE$FONT"` 變成抓首頁，然後成功。
-          # **那條檢查從來沒有抓過任何一個字體檔，而且一直是綠的。**
+            | grep -q 'structural'
           ./node_modules/.bin/ostracon ui --db "$RUNNER_TEMP/smoke.db" --port 4319 &
           UI_PID=$!
           for _ in $(seq 1 30); do curl -sf http://127.0.0.1:4319/ >/dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:4319/ | grep -q 'Evolution Workspace'
           curl -s http://127.0.0.1:4319/ > "$RUNNER_TEMP/home.html"
-          # 資產一律照 HTML 裡真正寫的形式抓（`./assets/…`），去掉前導的 `./`
-          # 之後接在頁面所在目錄底下——**與瀏覽器同一套解析規則**。原本抽的是
-          # `/assets/…`（`./assets/…` 的子字串），那在根目錄服務時剛好也對，
-          # 所以它擋不住「資產寫成網域根絕對路徑」這個真的出過事的 bug。
           grep -qE '(src|href)="\./assets/' "$RUNNER_TEMP/home.html" \
-            || { echo "::error::首頁沒有相對形式的資產引用"; exit 1; }
+            || { echo "::error::Home page lacks relative ./assets/ references"; exit 1; }
           ! grep -qE '(src|href)="/' "$RUNNER_TEMP/home.html" \
-            || { echo "::error::首頁有根絕對資產路徑，子目錄部署會 404"; exit 1; }
+            || { echo "::error::Home page contains root-absolute asset paths (breaks subpath deploys)"; exit 1; }
           for REF in $(grep -oE '(src|href)="\./[^"]+"' "$RUNNER_TEMP/home.html" | sed 's/.*="\.\///;s/"$//'); do
             curl -sf "http://127.0.0.1:4319/$REF" >/dev/null \
-              || { echo "::error::資產 $REF 拿不到"; exit 1; }
+              || { echo "::error::Asset $REF unreachable"; exit 1; }
           done
           CSS=$(grep -oE 'href="\./[^"]*\.css"' "$RUNNER_TEMP/home.html" | sed 's/.*="\.\///;s/"$//' | head -1)
-          test -n "$CSS" || { echo "::error::抽不出 CSS 路徑"; exit 1; }
-          # 字體的 URL 相對於 **CSS 所在的目錄**，不是頁面根目錄。
+          test -n "$CSS" || { echo "::error::Could not extract CSS path from home.html"; exit 1; }
           CSSDIR=$(dirname "$CSS")
           FONTS=$(curl -s "http://127.0.0.1:4319/$CSS" | grep -oE 'url\(\./[^)]*woff2\)' | sed 's/url(\.\///;s/)$//')
-          test -n "$FONTS" || { echo "::error::CSS 裡抽不出字體——這條檢查會空轉"; exit 1; }
+          test -n "$FONTS" || { echo "::error::Could not extract bundled woff2 fonts from CSS"; exit 1; }
           for FONT in $FONTS; do
             curl -sf "http://127.0.0.1:4319/$CSSDIR/$FONT" >/dev/null \
-              || { echo "::error::字體 $FONT 拿不到"; exit 1; }
+              || { echo "::error::Bundled font $FONT unreachable"; exit 1; }
           done
-          # 六個資料端點。畫面進不進得去靠的是這些，不是 HTML 有沒有 200。
           for EP in summary entities ladder discontinuities hotspots ostracised; do
             curl -sf "http://127.0.0.1:4319/api/$EP.json" >/dev/null \
-              || { echo "::error::端點 api/$EP.json 拿不到"; exit 1; }
+              || { echo "::error::Endpoint api/$EP.json unreachable"; exit 1; }
           done
-          # hash 路由，不做 SPA fallback：未知路徑回 200 是在說謊。
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4319/nope)" = 404
           kill $UI_PID
-          # **`ostracon export` 也要從安裝後的套件走一次。** 它與 `ui` 讀的是
-          # 同一份 `dist/ui/app`，但走的是複製檔案而不是 HTTP 服務，失敗方式不同。
-          # **用 `smoke-hot.db` 而不是 `smoke.db`**：後者是 `why` 快路徑建的，
-          # 只走單一血緣，`export` 會（正確地）拒絕它。這一行本地跑第一次就撞到，
-          # 順帶證明那道守門在安裝後的套件裡也還在。
           ./node_modules/.bin/ostracon export --db "$RUNNER_TEMP/smoke-hot.db" \
             --out "$RUNNER_TEMP/site" --label ci
           for EP in summary entities ladder discontinuities hotspots ostracised; do
             test -f "$RUNNER_TEMP/site/api/$EP.json" \
-              || { echo "::error::匯出缺少 api/$EP.json"; exit 1; }
+              || { echo "::error::Static export missing api/$EP.json"; exit 1; }
           done
-          # **匯出的站台掛在子目錄之下才是它的用途**（線上 demo 是
-          # `/<repo>/<語料>/`）。這裡起一台以**網域根**為根的伺服器，把匯出放進
-          # `/proj/c/`，用瀏覽器的解析規則抓一次資產。
-          #
-          # **講清楚這一段擋得住什麼**：它擋的是「HTML 裡的資產路徑逃出子目錄」。
-          # 它**擋不住**前端 JS 自己把資料端點寫成網域根絕對路徑——那正是 0.1.1
-          # 修的那個 bug，而 curl 不執行 JS。那一條由 `test/subpath-deploy.test.ts`
-          # 顧（掃 bundle 不得有根絕對 `/api/`，並用 `new URL` 驗解析語意）。
-          # 兩層守不同的東西，寫在這裡是為了不讓下一個人誤以為這裡守到了。
           mkdir -p "$RUNNER_TEMP/pages/proj" && cp -R "$RUNNER_TEMP/site" "$RUNNER_TEMP/pages/proj/c"
           (cd "$RUNNER_TEMP/pages" && python3 -m http.server 8123 >/dev/null 2>&1) &
           SRV_PID=$!
           for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8123/proj/c/ >/dev/null && break; sleep 1; done
           curl -s http://127.0.0.1:8123/proj/c/ > "$RUNNER_TEMP/sub.html"
           ! grep -qE '(src|href)="/' "$RUNNER_TEMP/sub.html" \
-            || { echo "::error::匯出的頁面有根絕對資產路徑"; exit 1; }
+            || { echo "::error::Exported HTML contains root-absolute asset paths"; exit 1; }
           SUBREFS=$(grep -oE '(src|href)="\./[^"]+"' "$RUNNER_TEMP/sub.html" | sed 's/.*="\.\///;s/"$//')
-          test -n "$SUBREFS" || { echo "::error::匯出的頁面抽不出資產——這段會空轉"; exit 1; }
+          test -n "$SUBREFS" || { echo "::error::Could not extract assets from exported HTML"; exit 1; }
           for REF in $SUBREFS; do
             curl -sf "http://127.0.0.1:8123/proj/c/$REF" >/dev/null \
-              || { echo "::error::子目錄部署下資產 $REF 拿不到"; exit 1; }
+              || { echo "::error::Subpath-deployed asset $REF unreachable"; exit 1; }
           done
           for EP in summary entities ladder discontinuities hotspots ostracised; do
             curl -sf "http://127.0.0.1:8123/proj/c/api/$EP.json" >/dev/null \
-              || { echo "::error::子目錄部署下 api/$EP.json 拿不到"; exit 1; }
+              || { echo "::error::Subpath-deployed api/$EP.json unreachable"; exit 1; }
           done
-          # 咬檢：這台伺服器必須抓得出「逃到網域根」，否則上面幾條沒有意義。
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/api/summary.json)" = 404 \
-            || { echo "::error::網域根竟然拿得到，這台伺服器抓不出外逃"; exit 1; }
+            || { echo "::error::Domain root served summary.json; subpath check is ineffective"; exit 1; }
           kill $SRV_PID
 
-      # 失敗時要看得到是哪幾條案例退步，而不是只有一個 exit code。
-      - name: 保留黃金測試集報告
+      - name: Upload golden test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:

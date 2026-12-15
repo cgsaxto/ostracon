@@ -1,49 +1,48 @@
 #!/usr/bin/env node
 
+import { UserFacingError } from "../errors.ts";
+
 /**
- * `ostracon` 的單一進入點。
+ * Single entrypoint for the `ostracon` CLI.
  *
- * 子指令**只做分派，不做參數解析**——每一支自己解析自己的旗標，這裡只決定
- * 把 `argv` 交給誰。理由是每支指令的旗標本來就不一樣（`why` 要 target、
- * `evidence linked` 要 record/replay 目錄），硬做一套共用解析器會變成
- * 一個誰都不合身的抽象。
- *
- * 每支子指令同時保留自己的直接執行守衛，所以 `pnpm why:cli` 之類的開發捷徑
- * 仍然可用，與這裡走的是同一個 `main(args)`。
+ * Subcommands parse their own flags; this dispatcher only routes `argv` and formats
+ * known user-facing errors without leaking raw Node stack traces.
  */
 
-const USAGE = `ostracon — 從 git history 重建程式碼的決策演化史
+const USAGE = `ostracon — reconstruct the decision evolution of code from git history
 
-用法：
+Usage:
   ostracon why <path>:<symbol> [--repo <path>] [--db <file>] [--until <sha>] [--full]
-        印出一段程式碼的演化史。--full 索引整個 repo，跨檔案搬移才看得見（慢很多）。
-        路徑在 --until 已被刪除也查得到。
+        Print the evolution timeline of a declaration. --full indexes the entire
+        repository so cross-file moves and extractions are visible (slower).
+        Paths deleted before --until can still be queried.
 
   ostracon ostracised [--repo <path>] [--db <file>] [--until <sha>] [--strength A|C]
                       [--include-tests]
-        列出試過又被推翻的做法。一律跑全 repo pass——搬移守門在單一血緣下是瞎的。
-        由短命到長命排序；測試檔的宣告預設排除（標頭會報數量）。
+        List approaches that were tried and later removed. Always runs a full-repo
+        pass so the move guard can distinguish moves from removals.
+        Ordered shortest-lived first; test files are excluded by default (counted in header).
 
   ostracon hotspots [--repo <path>] [--db <file>] [--until <sha>] [--limit <n>]
                     [--include-tests]
-        列出被重構最多次的宣告。只算真的動到結構的改動——vuejs/core 有 88.5%
-        的改動列是「完全沒變」。entity 層級，不是檔案層級：那個 git log 就有了。
+        List declarations with the most structural refactorings (ignoring untouched
+        observations). Entity-level rather than file-level.
 
   ostracon ui [--db <file>] [--port <n>] [--repo-id <n>]
-        三欄畫面：結構 → 演化 → 意圖。只讀不建索引，只綁 127.0.0.1。
+        Local Evolution Workspace (read-only; binds 127.0.0.1 only).
 
-  ostracon export --db <file> --out <dir> --label <名稱> [--limit <n>]
-        匯出成純靜態站台（線上 demo 用）。--label 是必填：不給的話畫面會
-        顯示匯出者的本機路徑。
+  ostracon export --db <file> --out <dir> --label <name> [--limit <n>] [--repo <path>]
+        Export an index as a self-contained static site. --label is required so
+        the exported UI does not expose local filesystem paths.
 
   ostracon evidence extract --db <file> [--repo-id <n>]
-        從 commit message 抽取理由並驗證 span。零網路、零 LLM。
+        Extract verbatim rationales from commit messages and verify spans (offline, zero-LLM).
 
   ostracon evidence linked --db <file> [--repo-id <n>]
                            [--record-dir <dir> | --replay-dir <dir>]
-        取回被參照的 GitHub PR / issue 討論串。需要 GITHUB_TOKEN；沒有就安全略過。
+        Fetch referenced GitHub PR/issue threads. Requires GITHUB_TOKEN; skips cleanly if unset.
 
-環境需求：Node 24 以上，且內建 SQLite 必須含 FTS5。詳見 README。`;
+Requirements: Node.js >= 24 with built-in SQLite compiled with FTS5. See README.`;
 
 async function dispatch(argv: string[]): Promise<void> {
   const [command, ...rest] = argv;
@@ -70,8 +69,8 @@ async function dispatch(argv: string[]): Promise<void> {
       if (sub === "linked") return (await import("./linked-evidence.ts")).main(args);
       console.error(
         sub === undefined
-          ? "evidence 需要子指令：extract 或 linked"
-          : `未知的 evidence 子指令：${sub}`,
+          ? "evidence requires a subcommand: extract or linked"
+          : `Unknown evidence subcommand: ${sub}`,
       );
       process.exitCode = 2;
       return;
@@ -97,7 +96,7 @@ async function dispatch(argv: string[]): Promise<void> {
     }
 
     default:
-      console.error(`未知的指令：${command}\n\n${USAGE}`);
+      console.error(`Unknown command: ${command}\n\n${USAGE}`);
       process.exitCode = 2;
   }
 }
@@ -116,30 +115,26 @@ async function dispatch(argv: string[]): Promise<void> {
 function explain(error: unknown): string | undefined {
   const raw = error instanceof Error ? error.message : String(error);
 
-  // git 自己的訊息夠清楚，但被包在 execFileSync 的 "Command failed: …" 裡，
-  // 前面還有一整行 git 指令。抽出 fatal: 那一行就好。
   const fatal = /^fatal: .*$/m.exec(raw);
   if (fatal) {
     const line = fatal[0];
     if (line.includes("unknown revision or path not in the working tree")) {
-      return `${line}\n這通常是 --until 指向了不存在的 ref，或這個 repo 還沒有任何 commit。`;
+      return `${line}\nThis usually means --until points to a non-existent ref, or the repository has no commits yet.`;
     }
     if (line.includes("not a git repository")) {
-      return `${line}\n--repo 要指向一個 git repo 的根目錄。`;
+      return `${line}\n--repo must point to the root directory of a git repository.`;
     }
     if (line.includes("cannot change to")) {
-      return `${line}\n--repo 指向的路徑不存在。`;
+      return `${line}\nThe path specified by --repo does not exist.`;
     }
     return line;
   }
 
   if (raw.startsWith("ENOENT: no such file or directory, mkdir")) {
-    return `${raw}\n--db 的上層目錄不存在，而且無法建立。`;
+    return `${raw}\nThe parent directory of --db does not exist and could not be created.`;
   }
 
-  // 我們自己丟出來的訊息本來就是給人看的（淺層 clone、目標格式、版本不符…）。
-  // 判準是「有沒有換行或中文」——那是我們寫的，不是 runtime 的。
-  if (/[一-鿿]/.test(raw)) return raw;
+  if (error instanceof UserFacingError) return error.message;
 
   return undefined;
 }

@@ -29,7 +29,7 @@ function valueAfter(args: string[], flag: string): string | undefined {
 export function main(args: string[]): void {
   const dbPath = valueAfter(args, "--db");
   if (!dbPath) {
-    console.error("用法：ostracon evidence extract --db <file> [--repo-id <n>]");
+    console.error("Usage: ostracon evidence extract --db <file> [--repo-id <n>]");
     process.exitCode = 2;
     return;
   }
@@ -47,7 +47,7 @@ export function main(args: string[]): void {
       ? 0
       : (report.documentsWithRationale / report.documents) * 100;
     console.log(
-      `理由覆蓋率 ${report.documentsWithRationale}/${report.documents} (${pct.toFixed(1)}%)`,
+      `Rationale coverage: ${report.documentsWithRationale}/${report.documents} (${pct.toFixed(1)}%)`,
     );
     console.log("extract-linked:", JSON.stringify(extractFromLinkedDocuments(db, repoId)));
     // claim 是證據 pass 的確定式投影；不在這裡接上的話，CLI 雖然抽到了證據，
