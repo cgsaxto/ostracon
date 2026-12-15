@@ -410,9 +410,9 @@ describe("意圖層：聚合訊息不得歸因", () => {
     const db = squashFixture();
     addSquashEvidence(db, "instead of question while merging the router (#330)");
     const notice = aggregateSuppressionNotice(deriveClaims(db, 1));
-    assert.match(notice ?? "", /1 條引文（2 個候選）/);
-    assert.match(notice ?? "", /1 顆聚合 commit/);
-    assert.match(notice ?? "", /證據本身仍保留/);
+    assert.match(notice ?? "", /1 quote\(s\) \(2 candidate\(s\)\)/);
+    assert.match(notice ?? "", /1 aggregate commit\(s\)/);
+    assert.match(notice ?? "", /underlying evidence is still preserved/);
     db.close();
   });
 
@@ -520,8 +520,8 @@ describe("意圖層：綁不到單一 entity 的放棄理由要留白", () => {
 
   it("抑制不得靜默", () => {
     const notice = unboundExcursionNotice(deriveClaims(removalFixture(3), 1));
-    assert.match(notice ?? "", /1 條引文（1 個候選）/);
-    assert.match(notice ?? "", /1 顆一次移除多樣東西的 commit/);
-    assert.match(notice ?? "", /證據與一般改動的意圖都仍保留/);
+    assert.match(notice ?? "", /1 quote\(s\) \(1 candidate\(s\)\)/);
+    assert.match(notice ?? "", /1 commit\(s\) that removed multiple declarations at once/);
+    assert.match(notice ?? "", /underlying evidence and general change claims are still preserved/);
   });
 });

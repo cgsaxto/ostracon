@@ -82,7 +82,7 @@ export function verifySpan(body: string, bodySha: string, span: ProposedSpan): S
   const { charStart, charEnd, quotedText, expectedBodySha } = span;
 
   if (quotedText.length === 0) {
-    return { ok: false, reason: "empty_quote", detail: "引文為空" };
+    return { ok: false, reason: "empty_quote", detail: "Quote is empty" };
   }
   if (
     !Number.isInteger(charStart) || !Number.isInteger(charEnd)
@@ -91,27 +91,26 @@ export function verifySpan(body: string, bodySha: string, span: ProposedSpan): S
     return {
       ok: false,
       reason: "malformed_range",
-      detail: `起訖不合法：[${charStart}, ${charEnd})`,
+      detail: `Invalid span range: [${charStart}, ${charEnd})`,
     };
   }
   if (charEnd > body.length) {
     return {
       ok: false,
       reason: "out_of_range",
-      detail: `區間 [${charStart}, ${charEnd}) 超出長度 ${body.length}`,
+      detail: `Range [${charStart}, ${charEnd}) exceeds body length ${body.length}`,
     };
   }
-  // 先比 sha 再比內容：文字被上游編輯過時，內容比對就算碰巧通過也不該採信，
-  // 因為候選是針對另一份文字算出來的。
+  // Compare body SHA before text: if the upstream document was edited, an accidental
+  // substring match should still be rejected because the candidate targeted an older version.
   if (expectedBodySha !== bodySha) {
     return {
       ok: false,
       reason: "stale_document",
-      detail: `候選看到的 body sha 是 ${expectedBodySha.slice(0, 12)}，實際是 ${bodySha.slice(0, 12)}`,
+      detail: `Candidate expected body sha ${expectedBodySha.slice(0, 12)}, actual is ${bodySha.slice(0, 12)}`,
     };
   }
-  // 切在代理對中間會產生半個字元。slice 出來的字串仍可能與同樣被切壞的引文相等，
-  // 所以必須獨立檢查，不能只靠內容比對。
+  // Slicing inside a surrogate pair produces an unpaired code unit.
   if (
     (charStart > 0 && isLowSurrogate(body.charCodeAt(charStart))
       && isHighSurrogate(body.charCodeAt(charStart - 1)))
@@ -121,25 +120,24 @@ export function verifySpan(body: string, bodySha: string, span: ProposedSpan): S
     return {
       ok: false,
       reason: "splits_surrogate_pair",
-      detail: `區間 [${charStart}, ${charEnd}) 切在代理對中間`,
+      detail: `Range [${charStart}, ${charEnd}) splits a UTF-16 surrogate pair`,
     };
   }
 
   const actual = body.slice(charStart, charEnd);
   if (actual !== quotedText) {
-    // 分開兩種理由：位移錯了（文字真的存在，只是不在那裡）與整段是幻覺。
-    // 兩者要調整的東西完全不同，混為一談就看不出產生端到底哪裡壞掉。
+    // Distinguish wrong offset from hallucinated text.
     const found = body.indexOf(quotedText);
     return found >= 0
       ? {
         ok: false,
         reason: "offset_mismatch",
-        detail: `引文實際出現在 ${found}，不是 ${charStart}`,
+        detail: `Quote actually appears at offset ${found}, not ${charStart}`,
       }
       : {
         ok: false,
         reason: "text_not_found",
-        detail: "引文不存在於原文——整條丟棄",
+        detail: "Quote does not exist verbatim in source document — discarded",
       };
   }
 

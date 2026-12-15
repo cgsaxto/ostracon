@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { UserFacingError } from "../errors.ts";
 import { collectHunksForCommits, DIFF_ALGORITHM, walkCommits } from "./walk.ts";
 import { attachHunks } from "./hunks.ts";
 import { buildLineages } from "./lineage.ts";
@@ -123,26 +124,25 @@ export function indexGit(inputPath: string, opts: IndexGitOptions): IndexGitRepo
     ).get(existingRepo, LINEAGE_HEALTH_VERSION) !== undefined;
     if (watermark) {
       if (storedVersion !== version) {
-        throw new Error(
-          `資料庫的 structural indexer_version 是 ${storedVersion ?? "未知"}，` +
-          `目前版本是 ${version}。請重建此 repo 的索引。`,
+        throw new UserFacingError(
+          `Database structural indexer_version is ${storedVersion ?? "unknown"}, ` +
+          `current version is ${version}. Please rebuild the index for this repository.`,
         );
       }
-      // 歷史被改寫（force push、rebase）時水位線不再是祖先，接續下去會產生
-      // 一個混合了兩份歷史的資料庫。這種情況必須停下來，不能猜。
+      // If history was rewritten (force push, rebase), the watermark is no longer an ancestor;
+      // continuing would mix two incompatible histories in one database.
       if (!isAncestor(repoPath, watermark, until)) {
-        throw new Error(
-          `水位線 ${watermark.slice(0, 10)} 不是 ${until} 的祖先——歷史可能已被改寫。\n` +
-            `接續索引會混入兩份不一致的歷史。請重建此 repo 的索引。`,
+        throw new UserFacingError(
+          `Watermark ${watermark.slice(0, 10)} is not an ancestor of ${until} — history may have been rewritten.\n` +
+            `Continuing would mix two inconsistent histories. Please rebuild the index for this repository.`,
         );
       }
       range = `${watermark}..${until}`;
       initial = loadLineageState(db, existingRepo!);
       mode = "incremental";
     } else if (existingRepo !== undefined && getNextTopoOrder(db, existingRepo) > 0) {
-      // 舊版若在資料交易完成後、寫水位線之前中斷，會留下有 commit 卻無水位的 repo。
-      // 不能從頭硬接，否則會把血緣與 topo_order 再建立一份。
-      throw new Error("此 repo 已有 commit 資料但沒有 structural 水位線；請重建索引。");
+      // A legacy run interrupted before recording the watermark leaves commits without one.
+      throw new UserFacingError("This repository already has commit data but no structural watermark; please rebuild the index.");
     }
 
     const commits = walkCommits(repoPath, range, opts);
@@ -157,7 +157,7 @@ export function indexGit(inputPath: string, opts: IndexGitOptions): IndexGitRepo
     for (const commit of commits) commit.topoOrder += topoOffset;
     const lineage = buildLineages(commits, initial);
     const untilSha = tryGit(repoPath, ["rev-parse", `${until}^{commit}`]);
-    if (!untilSha) throw new Error(`無法解析索引終點 ${until}`);
+    if (!untilSha) throw new UserFacingError(`Unable to resolve indexing target ref: ${until}`);
 
     const { repoId, hunkRows } = persistWalk(db, repoPath, commits, lineage, {
       originUrl: tryGit(repoPath, ["remote", "get-url", "origin"]),
@@ -246,11 +246,10 @@ export const INDEXER_VERSION = indexerVersion();
  */
 export function assertNotShallow(repo: string): void {
   if (tryGit(repo, ["rev-parse", "--is-shallow-repository"]) !== "true") return;
-  throw new Error(
-    `${repo} 是淺層 clone（shallow），歷史在截斷點被切斷。\n`
-      + "截斷點會被當成「誕生」，而輸出裡看不出那是假的——這個工具的第一個賣點\n"
-      + "正是「這段程式碼何時誕生」，所以這裡拒絕產生會說謊的索引。\n"
-      + "請先取回完整歷史：git fetch --unshallow",
+  throw new UserFacingError(
+    `${repo} is a shallow clone; git history is truncated at the shallow boundary.\n`
+      + "Truncated commits would be reported as false entity births indistinguishable from real ones.\n"
+      + "Fetch full history first: git fetch --unshallow",
   );
 }
 

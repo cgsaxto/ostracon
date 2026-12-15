@@ -79,7 +79,7 @@ for (const spec of GRAMMARS) {
     const existing = byExtension.get(ext);
     if (existing) {
       throw new Error(
-        `副檔名 ${ext} 同時登記給 ${existing.kind} 與 ${spec.kind}，語言註冊表有衝突`,
+        `Extension ${ext} is registered to both ${existing.kind} and ${spec.kind} in the language registry`,
       );
     }
     byExtension.set(ext, spec);
@@ -90,7 +90,7 @@ const byKind = new Map(GRAMMARS.map((spec) => [spec.kind, spec]));
 
 export function grammarSpecFor(kind: GrammarKind): GrammarSpec {
   const spec = byKind.get(kind);
-  if (!spec) throw new Error(`未登記的 grammar：${kind}`);
+  if (!spec) throw new Error(`Unregistered grammar: ${kind}`);
   return spec;
 }
 

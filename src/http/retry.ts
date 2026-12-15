@@ -57,7 +57,7 @@ export function createRetryingFetcher(
   const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
   const sleep = options.sleep ?? realSleep;
   if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1) {
-    throw new Error(`maxAttempts 必須是 >= 1 的整數，收到 ${maxAttempts}`);
+    throw new Error(`maxAttempts must be an integer >= 1, received ${maxAttempts}`);
   }
 
   return async (url) => {
@@ -98,5 +98,5 @@ export function describeRetry(event: RetryEvent): string {
         ? event.reason.error.message
         : event.reason.error,
     ).slice(0, 80);
-  return `第 ${event.attempt} 次嘗試失敗（${why}），${event.delayMs} ms 後重試：${event.url}`;
+  return `Attempt ${event.attempt} failed (${why}); retrying in ${event.delayMs} ms: ${event.url}`;
 }

@@ -172,7 +172,7 @@ export function buildLineages(
         anomalies.push({
           sha: commit.sha,
           path: change.path,
-          reason: `改名來源 ${change.oldPath} 不在 parent 路徑中，視為新血緣起點`,
+          reason: `Rename source ${change.oldPath} not in parent path state; started new lineage`,
         });
         next = fresh(change.path);
       }
@@ -183,7 +183,7 @@ export function buildLineages(
       const previous = current(change.path)
         ?? (commit.isMerge ? uniqueOtherParentValue(commit, change.path) : undefined);
       if (!previous) {
-        anomalies.push({ sha: commit.sha, path: change.path, reason: "刪除了不在 parent 路徑中的檔案" });
+        anomalies.push({ sha: commit.sha, path: change.path, reason: "Deleted file not present in parent path state" });
       }
       assign(change.path, undefined);
     }
@@ -191,7 +191,7 @@ export function buildLineages(
     for (const change of adds) {
       const existing = current(change.path);
       if (existing) {
-        anomalies.push({ sha: commit.sha, path: change.path, reason: "新增了 parent 已存在的路徑" });
+        anomalies.push({ sha: commit.sha, path: change.path, reason: "Added path already present in parent path state" });
         assign(change.path, existing);
         continue;
       }
@@ -213,7 +213,7 @@ export function buildLineages(
         anomalies.push({
           sha: commit.sha,
           path: change.path,
-          reason: "修改了不在 parent 路徑中的檔案，開新血緣",
+          reason: "Modified file not present in parent path state; started new lineage",
         });
         existing = fresh(change.path);
       }

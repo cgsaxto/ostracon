@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { UserFacingError } from "../errors.ts";
 import type { HttpFetcher, HttpResponse } from "../http/types.ts";
 import { sha256 } from "./span.ts";
 
@@ -82,7 +83,7 @@ function parseJson<T>(response: HttpResponse, url: string): T {
   try {
     return JSON.parse(response.body) as T;
   } catch (error) {
-    throw new Error(`GitHub 回應不是 JSON：${url}`, { cause: error });
+    throw new Error(`GitHub response is not valid JSON: ${url}`, { cause: error });
   }
 }
 
@@ -188,9 +189,9 @@ export async function ingestLinkedDocuments(
   const repoRow = db.prepare(
     "SELECT origin_url AS origin FROM repo WHERE id = ?",
   ).get(repoId) as { origin: string | null } | undefined;
-  if (!repoRow?.origin) throw new Error(`repo ${repoId} 沒有 origin_url`);
+  if (!repoRow?.origin) throw new UserFacingError(`Repository ${repoId} has no origin_url`);
   const slug = parseGitHubOrigin(repoRow.origin);
-  if (!slug) throw new Error(`目前只支援 github.com origin：${repoRow.origin}`);
+  if (!slug) throw new UserFacingError(`Only github.com origins are currently supported: ${repoRow.origin}`);
 
   const state = db.prepare(
     "SELECT last_commit_id AS lastCommitId, indexer_version AS version "

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { UserFacingError } from "../errors.ts";
 import type { CommitRecord, LineageResult, LineageState } from "./types.ts";
 
 /**
@@ -31,10 +32,10 @@ export function assertFts5(db: DatabaseSync): void {
       "DROP TABLE temp.__ostracon_fts5_probe;",
     );
   } catch (error) {
-    throw new Error(
-      "此 Node 內建的 SQLite 未編入 FTS5，Ostracon 的完整 schema 無法初始化。\n" +
-      "請改用包含 FTS5 的 Node build，或替換 SQLite driver；driver 邊界只在 persist.ts。\n" +
-      `原始錯誤：${(error as Error).message}`,
+    throw new UserFacingError(
+      "This Node.js build's built-in SQLite does not include FTS5, so Ostracon's schema cannot be initialized.\n" +
+      "Use a Node.js build compiled with FTS5, or replace the SQLite driver (isolated to persist.ts).\n" +
+      `Underlying error: ${(error as Error).message}`,
     );
   }
 }
@@ -173,10 +174,10 @@ export function assertSchemaVersion(db: DatabaseSync, dbPath: string): void {
   if (found === SCHEMA_VERSION) return;
   // 沒有記錄版本的資料庫是內容定址之前的產物，資料的存法就不同，不可就地遷移。
   if (found !== undefined && found < SCHEMA_VERSION && migrate(db, found)) return;
-  throw new Error(
-    `${dbPath} 的 schema 版本是 ${found ?? "更早（沒有記錄版本）"}，`
-    + `目前是 ${SCHEMA_VERSION}。\n`
-    + "schema 變更後既有的索引不可續用。請刪除該檔案後重跑，索引會自動重建。",
+  throw new UserFacingError(
+    `Schema version of ${dbPath} is ${found ?? "legacy (unversioned)"}, `
+    + `expected ${SCHEMA_VERSION}.\n`
+    + "Existing indexes cannot be reused across incompatible schema changes. Delete the database file and re-run to rebuild.",
   );
 }
 
@@ -291,9 +292,9 @@ export function consolidateRepoPaths(
 }
 
 export const repoConsolidationNotice = (c: RepoConsolidation): string =>
-  `注意：這個資料庫裡有 ${c.absorbed.length + 1} 列指向同一個 repo`
-  + `（${[...c.absorbed, "本次"].join("、")}），已合併成一列並重新索引。`
-  + "repo 的身分先前是 --repo 的原字串，同一個 repo 的不同拼法會各建一列。";
+  `Note: this database contained ${c.absorbed.length + 1} rows referring to the same repository `
+  + `(${[...c.absorbed, "current"].join(", ")}); they were consolidated into one row and re-indexed. `
+  + "Repository identity previously used the raw --repo string, creating duplicate rows for different spellings of the same path.";
 
 /**
  * 從資料庫重建血緣續跑狀態。
@@ -426,7 +427,7 @@ function insertLineageAnomalies(
   );
   for (const anomaly of lineage.anomalies) {
     const commitId = commitIds.get(anomaly.sha);
-    if (commitId === undefined) throw new Error(`找不到 lineage anomaly commit ${anomaly.sha}`);
+    if (commitId === undefined) throw new Error(`Lineage anomaly commit not found: ${anomaly.sha}`);
     ins.run(repoId, commitId, anomaly.path, anomaly.reason);
   }
 }
@@ -440,7 +441,7 @@ function updateLineageHealthWatermark(
   const commitId = commitIds.get(sha)
     ?? (db.prepare("SELECT id FROM git_commit WHERE repo_id = ? AND sha = ?")
       .get(repoId, sha) as { id: number } | undefined)?.id;
-  if (commitId === undefined) throw new Error(`找不到 lineage-health 水位 commit ${sha}`);
+  if (commitId === undefined) throw new Error(`Lineage-health watermark commit not found: ${sha}`);
   db.prepare(
     `INSERT INTO pass_state (repo_id, pass_name, last_commit_id, indexer_version, updated_at)
      VALUES (?, 'lineage-health', ?, ?, ?)
@@ -536,7 +537,7 @@ function applyLineages(
     insLineage.run(id, repoId);
     const owner = lineageOwner.get(id) as { repoId: number };
     if (owner.repoId !== repoId) {
-      throw new Error(`lineage id ${id} 已屬於 repo ${owner.repoId}，不可指派給 repo ${repoId}`);
+      throw new Error(`lineage id ${id} already belongs to repo ${owner.repoId} and cannot be assigned to repo ${repoId}`);
     }
   }
 }
@@ -554,7 +555,7 @@ function insertLineageEvents(
   );
   for (const event of lineage.events) {
     const commitId = commitIds.get(event.sha);
-    if (commitId === undefined) throw new Error(`找不到 lineage event commit ${event.sha}`);
+    if (commitId === undefined) throw new Error(`Lineage event commit not found: ${event.sha}`);
     insert.run(repoId, commitId, event.path, event.lineageId);
   }
 }
@@ -570,7 +571,7 @@ function updateStructuralWatermark(
       .prepare("SELECT id FROM git_commit WHERE repo_id = ? AND sha = ?")
       .get(repoId, watermark.sha) as { id: number } | undefined)?.id;
   if (commitId === undefined) {
-    throw new Error(`無法把 structural 水位線設到未索引的 commit ${watermark.sha}`);
+    throw new Error(`Cannot set structural watermark to unindexed commit ${watermark.sha}`);
   }
 
   db.prepare(

@@ -107,8 +107,8 @@ export async function indexLineage(
   assertNoSplitEntityRows(db, repoId);
   if (declarationScopeOf(db, repoId) === "repo") {
     throw new Error(
-      "declarations 已是 scope:repo；單一血緣 pass 不得寫入同一份產出（不變量 1）。"
-      + "請沿用 indexRepoStructure 的增量水位線。",
+      "declarations pass already has scope:repo; single-lineage pass must not write into the same index (invariant 1). "
+      + "Use indexRepoStructure's incremental watermark instead.",
     );
   }
   const { observe, prefetch } = createObserver(repo);

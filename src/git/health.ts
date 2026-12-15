@@ -209,13 +209,13 @@ export function parallelLineageRisk(db: DatabaseSync, repoId: number): ParallelL
 export function parallelLineageRiskNotice(risk: ParallelLineageRisk): string | undefined {
   if (risk.complete && risk.parsedPathDivergences === 0) return undefined;
   if (!risk.complete && risk.parsedPathDivergences === 0) {
-    return "注意：這份索引建立於 lineage-health 診斷持久化之前；目前未見支援語言路徑分岔，"
-      + "但這只是可重建的下限。全量重建後才能完成審核。";
+    return "Note: this index was built before lineage-health diagnostics were persisted; no supported-language path divergences were observed, "
+      + "but this is only a reconstructible lower bound. Rebuild the index from scratch for a full audit.";
   }
   const observed = risk.changedEntityRows > 0
-    ? `；目前索引中有 ${risk.changedEntityRows} 次宣告改動、${risk.distinctEntities} 個 entity 落在這些位置`
+    ? `; ${risk.changedEntityRows} declaration change(s) across ${risk.distinctEntities} entity(ies) in this index fall on these paths`
     : "";
-  const completeness = risk.complete ? "" : "（舊索引可重建下限）";
-  return `注意：偵測到 ${risk.parsedPathDivergences} 次支援語言路徑的平行分支狀態分岔${completeness}${observed}。`
-    + "目前的全域路徑血緣模型可能把其中一部分歸到錯誤身份；數字是風險範圍，不是假裝已修正的結果。";
+  const completeness = risk.complete ? "" : " (reconstructible lower bound on legacy index)";
+  return `Note: detected ${risk.parsedPathDivergences} parallel-branch path state divergence(s) on supported-language paths${completeness}${observed}. `
+    + "A legacy global path-lineage model may assign some of these changes to the wrong identity; these counts report the risk envelope rather than claiming a fix.";
 }

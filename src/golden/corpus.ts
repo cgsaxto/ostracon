@@ -38,7 +38,7 @@ export function readCorpusSpecs(fixtureDir: string): CorpusSpec[] {
       const repo = parsed.repo;
       if (!repo?.name || !repo.clone_url || !repo.index_until) {
         throw new Error(
-          `${full} 缺少 repo.name / repo.clone_url / repo.index_until，無法定位語料`,
+          `${full} is missing repo.name / repo.clone_url / repo.index_until; cannot locate corpus`,
         );
       }
       return {
@@ -64,7 +64,7 @@ function assertHead(dir: string, expected: string, source: string): void {
   const head = git(dir, ["rev-parse", "HEAD"]);
   if (head !== expected) {
     throw new Error(
-      `${dir} 的 HEAD 是 ${head}，但 ${source} 要求 ${expected}。`,
+      `HEAD of ${dir} is ${head}, but ${source} requires ${expected}.`,
     );
   }
 }
@@ -78,7 +78,7 @@ function fetchCloned(spec: CorpusSpec, dir: string): "cloned" | "updated" | "up-
   }
   if (!existsSync(path.join(dir, ".git"))) {
     // 已經有東西但不是 git repo：**絕不覆寫**，讓使用者自己決定。
-    throw new Error(`${dir} 已存在且不是 git repo。請自行移除或改用 --dir。`);
+    throw new Error(`${dir} already exists and is not a git repository. Remove it manually or pass --dir.`);
   }
   if (git(dir, ["rev-parse", "HEAD"]) === spec.indexUntil) return "up-to-date";
   // 釘死的 commit 可能還沒在本地：先 fetch 再 checkout。
@@ -98,7 +98,7 @@ function fetchCloned(spec: CorpusSpec, dir: string): "cloned" | "updated" | "up-
 function generate(spec: CorpusSpec, dir: string, repoRoot: string): "generated" | "up-to-date" {
   const script = path.resolve(repoRoot, spec.cloneUrl.slice(GENERATED.length));
   if (!existsSync(script)) {
-    throw new Error(`${spec.fixture} 指向的產生器不存在：${script}`);
+    throw new Error(`Generator referenced by ${spec.fixture} does not exist: ${script}`);
   }
   if (existsSync(dir)) {
     if (
@@ -108,8 +108,8 @@ function generate(spec: CorpusSpec, dir: string, repoRoot: string): "generated" 
       return "up-to-date";
     }
     throw new Error(
-      `${dir} 已存在但不是 ${spec.indexUntil} 的產物（產生器不覆寫非空目錄）。`
-        + `\n確認裡面沒有你要留的東西之後：rm -rf ${dir} 再重跑。`,
+      `${dir} already exists and does not match ${spec.indexUntil} (generator refuses to overwrite non-empty directory).`
+        + `\nAfter verifying nothing needs to be kept: rm -rf ${dir} and re-run.`,
     );
   }
   mkdirSync(path.dirname(dir), { recursive: true });
@@ -160,11 +160,11 @@ if (
   const specs = readCorpusSpecs(fixtureDir);
   const results = fetchCorpora(specs, targetDir, repoRoot);
 
-  console.log(`語料就緒（${targetDir}）：\n`);
+  console.log(`Corpora ready (${targetDir}):\n`);
   for (const r of results) {
     console.log(`  ${r.name.padEnd(22)} ${r.action.padEnd(11)} ${r.dir}`);
   }
-  console.log("\n接下來：");
+  console.log("\nNext steps:");
   for (const spec of specs) {
     const dir = path.resolve(targetDir, spec.name);
     console.log(

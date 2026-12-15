@@ -330,7 +330,7 @@ if (
   const output = valueAfter(args, "--output");
   if (!repo) {
     console.error(
-      "用法：node src/golden/audit-matches.ts --repo <path> " +
+      "Usage: node src/golden/audit-matches.ts --repo <path> " +
       "[--until sha] [--output report.json] [--no-hunk-constraint]",
     );
     process.exit(2);
@@ -340,9 +340,9 @@ if (
   if (output) writeFileSync(output, json, "utf8");
   else process.stdout.write(json);
   console.error(
-    `已審計 ${report.matches.length} 條非 L1 配對、` +
-    `${report.ambiguities.length} 個歧義 bucket；` +
-    `其中 ${report.summary.l4ExactOneAfterAmbiguity} 條 L4/Jaccard=1 ` +
-    `源自歧義 bucket`,
+    `Audited ${report.matches.length} non-L1 match(es), ` +
+    `${report.ambiguities.length} ambiguous bucket(s); ` +
+    `${report.summary.l4ExactOneAfterAmbiguity} L4/Jaccard=1 match(es) ` +
+    `originated from ambiguous buckets`,
   );
 }

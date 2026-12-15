@@ -12,7 +12,7 @@ export function createGitHubFetcher(options: GitHubFetcherOptions = {}): HttpFet
   return async (url) => {
     const target = new URL(url);
     if (target.protocol !== "https:" || target.hostname !== "api.github.com") {
-      throw new Error(`GitHub adapter 拒絕非 api.github.com URL：${url}`);
+      throw new Error(`GitHub adapter rejected non-api.github.com URL: ${url}`);
     }
     const headers: Record<string, string> = {
       Accept: "application/vnd.github+json",

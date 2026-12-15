@@ -250,15 +250,15 @@ test("verifyAdapter 抓得到「只走具名節點」的 adapter 錯誤", async 
   reset();
   const namedOnly = node("call_expression", [leaf("identifier", "f")]);
   const problems = verifyAdapter(namedOnly, namedOnly.text);
-  assert.ok(problems.some((p) => p.includes("匿名節點")));
+  assert.ok(problems.some((p) => p.includes("anonymous nodes")));
 });
 
 test("verifyAdapter 抓得到位移與文字不符", async () => {
   const { verifyAdapter } = await import("../src/ast/adapter.ts");
   reset();
   const n = node("x", [leaf("identifier", "abc"), leaf("(", "(", { named: false })]);
-  assert.equal(verifyAdapter(n, n.text).filter((p) => p.includes("位移")).length, 0);
-  assert.ok(verifyAdapter(n, "WRONG SOURCE").some((p) => p.includes("位移")));
+  assert.equal(verifyAdapter(n, n.text).filter((p) => p.includes("Offset/text mismatch")).length, 0);
+  assert.ok(verifyAdapter(n, "WRONG SOURCE").some((p) => p.includes("Offset/text mismatch")));
 });
 
 test("UTF-16 node index 轉成 schema 所需的 UTF-8 byte range", async () => {

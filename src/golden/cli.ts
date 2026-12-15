@@ -23,7 +23,7 @@ const baselinePath = valueAfter(args, "--baseline");
 const reportPath = valueAfter(args, "--report");
 
 if (!existsSync(dbPath)) {
-  console.error(`找不到資料庫：${dbPath}`);
+  console.error(`Database not found: ${dbPath}`);
   process.exit(2);
 }
 
@@ -31,7 +31,7 @@ const fixture = parseYaml(readFileSync(fixturePath, "utf8")) as {
   cases?: Parameters<typeof evaluateFixtureCases>[1];
 };
 if (!Array.isArray(fixture.cases)) {
-  console.error(`fixture 沒有 cases：${fixturePath}`);
+  console.error(`Fixture has no cases array: ${fixturePath}`);
   process.exit(2);
 }
 

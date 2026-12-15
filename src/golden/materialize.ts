@@ -128,7 +128,7 @@ export async function materializeGoldenCoordinates(
 }> {
   const fixture = parseYaml(readFileSync(fixturePath, "utf8")) as Fixture;
   if (existsSync(dbPath)) {
-    throw new Error(`資料庫已存在：${dbPath}；請換新路徑，避免混入舊索引`);
+    throw new Error(`Database already exists: ${dbPath}; choose a new path to avoid mixing with an older index`);
   }
   openIndexDatabase(dbPath).close();
 
@@ -201,8 +201,8 @@ export async function materializeGoldenCoordinates(
       );
       if (owners.size > 1) {
         throw new Error(
-          `golden change_level ${c.id} 的前後 revision 屬於不同 entity；`
-          + "fixture 不得用 revision_change 把兩個身份黏在一起。",
+          `Golden change_level ${c.id} prev/next revisions belong to different entities; `
+          + "fixtures must not glue two identities together via revision_change.",
         );
       }
       const changeEntity = nextRevision?.entityId ?? prevRevision?.entityId ?? entityId;
@@ -449,13 +449,13 @@ if (
   const fixture = valueAfter(args, "--fixture") ?? "fixtures/osiris.yaml";
   const db = valueAfter(args, "--db") ?? ".ostracon/osiris.db";
   if (!repo) {
-    console.error("用法：pnpm golden:index -- --repo <path> [--fixture file] [--db file]");
+    console.error("Usage: pnpm golden:index -- --repo <path> [--fixture file] [--db file]");
     process.exit(2);
   }
   const counts = await materializeGoldenCoordinates(repo, fixture, db);
   console.log(
-    `已寫入 ${counts.changeLevels} 條 change_level、` +
-    `${counts.lineageTransitions} 段 lineage transition、` +
-    `${counts.discontinuities} 條 discontinuity：${db}`,
+    `Materialized ${counts.changeLevels} change_level(s), ` +
+    `${counts.lineageTransitions} lineage transition(s), ` +
+    `${counts.discontinuities} discontinuity(ies) into ${db}`,
   );
 }

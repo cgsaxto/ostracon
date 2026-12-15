@@ -695,7 +695,7 @@ describe("整批理由要標示而不是收回", () => {
           rule: "test",
           absentReason: null,
         }),
-        /可達性數字大於索引總數/,
+        /Reachability exceeds indexed total/,
       );
       db.close();
     });

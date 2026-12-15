@@ -137,10 +137,10 @@ export function buildGoldenReport(
   const cases = [...input].sort((a, b) => a.id.localeCompare(b.id));
   for (const c of cases) {
     if (c.status === "missing" && c.binary.actual !== null) {
-      throw new Error(`${c.id}: missing 的 binary.actual 必須是 null`);
+      throw new Error(`${c.id}: missing case must have binary.actual === null`);
     }
     if (c.status !== "missing" && c.binary.actual === null) {
-      throw new Error(`${c.id}: pass/fail 的 binary.actual 不可為 null`);
+      throw new Error(`${c.id}: pass/fail case must not have binary.actual === null`);
     }
   }
   const primaryCases = cases.filter((c) => c.labelConfidence !== "ambiguous");
@@ -150,7 +150,7 @@ export function buildGoldenReport(
   const interpretable = missingRate <= MAX_MISSING_FOR_INTERPRETATION;
   const warnings = interpretable
     ? []
-    : ["missing 超過 20%；下面所有通過率與分層比率都不可解讀"];
+    : ["Missing rate exceeds 20%; pass rates and slice ratios below are not interpretable"];
   return {
     reportVersion: 3,
     generatedAt,
@@ -182,18 +182,18 @@ const pct = (n: number | null): string =>
 export function formatGoldenReport(report: GoldenReport): string {
   const s = report.summary;
   const lines = [
-    `覆蓋率 ${s.evaluated}/${s.total} (${pct(s.coverage)})`,
+    `Coverage ${s.evaluated}/${s.total} (${pct(s.coverage)})`,
     `pass ${s.pass} / fail ${s.fail} / missing ${s.missing}`,
-    `已評估案例通過率 ${pct(s.passRate)}`,
+    `Evaluated pass rate ${pct(s.passRate)}`,
   ];
   if (!report.interpretable) {
-    lines.push("", "⚠ missing 超過 20%；下面所有比率都不可解讀");
+    lines.push("", "WARNING: missing rate exceeds 20%; ratios below are not interpretable");
   }
   const appendSlices = (
     title: string,
     slices: Record<string, MetricSlice>,
   ): void => {
-    lines.push("", `${title}：`);
+    lines.push("", `${title}:`);
     for (const [name, m] of Object.entries(slices)) {
       lines.push(
         `- ${name}: coverage ${m.evaluated}/${m.total} (${pct(m.coverage)}), ` +
@@ -202,19 +202,19 @@ export function formatGoldenReport(report: GoldenReport): string {
       );
     }
   };
-  appendSlices("依 difficulty 分層", report.byDifficulty);
-  appendSlices("依 kind 分層", report.byKind);
-  appendSlices("依 polarity 分層", report.byPolarity);
+  appendSlices("By difficulty", report.byDifficulty);
+  appendSlices("By kind", report.byKind);
+  appendSlices("By polarity", report.byPolarity);
   if (report.ambiguousCases.length) {
-    lines.push("", "ambiguous 案例（不計入主要指標）：");
+    lines.push("", "Ambiguous cases (excluded from primary metrics):");
     for (const c of report.ambiguousCases) {
       lines.push(`- ${c.id}: ${c.status}; observation ${JSON.stringify(c.observed ?? null)}`);
     }
   }
   if (report.regressions.length) {
-    lines.push("", `迴歸 ${report.regressions.length} 條：`);
+    lines.push("", `Regressions (${report.regressions.length}):`);
     for (const r of report.regressions) {
-      lines.push(`- ${r.id}: pass → ${r.current} (${r.difficulty})`);
+      lines.push(`- ${r.id}: pass -> ${r.current} (${r.difficulty})`);
     }
   }
   return lines.join("\n");

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { UserFacingError } from "../errors.ts";
 import {
   unattributableEvidence,
   type UnattributableSummary,
@@ -198,7 +199,7 @@ export function entitySearchIndex(
   ).get(repoId) as { n: number }).n;
   if (rows.length !== indexed) {
     throw new Error(
-      `搜尋目錄漏掉 indexed 宣告：catalog=${rows.length}，indexed=${indexed}`,
+      `Search catalog missed indexed declarations: catalog=${rows.length}, indexed=${indexed}`,
     );
   }
   return rows;
@@ -491,7 +492,7 @@ export function entityCoverage(
   // 大於總數只可能是算錯了。**寧可吵，也不要送出一個看起來合理的錯數字。**
   if (served.discoverable > indexed || served.inspectable > indexed) {
     throw new Error(
-      `可達性數字大於索引總數：discoverable=${served.discoverable}` +
+      `Reachability exceeds indexed total: discoverable=${served.discoverable}` +
       ` inspectable=${served.inspectable} indexed=${indexed}`,
     );
   }
@@ -645,7 +646,7 @@ export function repoSummary(db: DatabaseSync, repoId: number): RepoSummary {
       changesWithBatchIntent: number;
     }
     | undefined;
-  if (row === undefined) throw new Error(`資料庫裡沒有 repo ${repoId}`);
+  if (row === undefined) throw new UserFacingError(`Repository ${repoId} not found in database`);
 
   // 規模與層級分佈另外查：它們與上面那段 claim 的 CTE 無關，混進去只會讓
   // 一個本來就要 300 ms 的查詢更難讀，也更難單獨量。

@@ -73,9 +73,9 @@ describe("引文裁決樣本", () => {
         { id: "R4", description: "標記後不足 4 個字元", hits: 1 },
       ],
     ));
-    assert.match(text, /## R1.*（此段 1 條）/);
+    assert.match(text, /## R1.*\(1 here\)/);
     assert.match(text, /## R4/, "命中數非零的規則不得整段消失");
-    assert.match(text, /沒有獨立的代價/);
+    assert.match(text, /no independent effect/);
   });
 
   it("**上下文自帶程式碼圍欄時外層圍欄要更長**", () => {
@@ -108,7 +108,7 @@ describe("引文裁決樣本", () => {
       [caseOf()],
       [{ id: "R1", description: "長度 < 30 字元", hits: 1 }],
     ));
-    for (const verdict of ["真理由", "空殼", "該拉長"]) {
+    for (const verdict of ["genuine", "empty", "expand"]) {
       assert.match(text, new RegExp(verdict));
     }
   });

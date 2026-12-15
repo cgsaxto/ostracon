@@ -117,7 +117,7 @@ describe("revision 的路徑索引", () => {
       const seed = new DatabaseSync(file);
       seed.exec("DELETE FROM schema_migration");
       seed.close();
-      assert.throws(() => openIndexDatabase(file), /schema 版本/);
+      assert.throws(() => openIndexDatabase(file), /Schema version/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -53,7 +53,7 @@ interface FixtureTransition {
  */
 function required(value: string | undefined, field: string, caseId: string): string {
   if (value === undefined) {
-    throw new Error(`fixture 案例 ${caseId} 缺少必要欄位 ${field}`);
+    throw new Error(`Fixture case ${caseId} is missing required field ${field}`);
   }
   return value;
 }
@@ -299,9 +299,9 @@ function evaluateAmbiguousLineage(
       reportedConfidence: reportedAmbiguity,
     },
     detail: reportedAmbiguity === null
-      ? "沒有任何可接受的配對被索引到，無法判定"
-      : `系統選中 ${selectedAlternatives.length} 種可接受配對，`
-        + `宣稱的等價候選數為 ${reportedAmbiguity}`,
+      ? "No acceptable match was indexed; unable to evaluate"
+      : `System selected ${selectedAlternatives.length} acceptable match(es), `
+        + `reported ambiguity_size=${reportedAmbiguity}`,
   };
 }
 
@@ -366,7 +366,7 @@ function evaluateEvidence(db: DatabaseSync, c: FixtureCase): CaseEvaluation {
       ...base,
       status: "missing",
       binary: { expected: wanted.map(spanKey), actual: null },
-      detail: `${docType} ${externalId} 還沒被收進 source_doc`,
+      detail: `${docType} ${externalId} has not been ingested into source_doc`,
     };
   }
 
@@ -383,7 +383,7 @@ function evaluateEvidence(db: DatabaseSync, c: FixtureCase): CaseEvaluation {
       observed: { quotes: quotes.map((q) => q.quote) },
       detail: quotes.length === 0
         ? undefined
-        : `這則訊息不得產出引文，實際產出 ${quotes.length} 條`,
+        : `Expected no quotes for this document, but found ${quotes.length}`,
     };
   }
 
@@ -438,7 +438,7 @@ export function evaluateFixtureCase(
   if (c.kind === "discontinuity") return evaluateDiscontinuity(db, c);
   if (c.kind === "excursion") return evaluateExcursion(db, c);
   if (c.kind === "evidence") return evaluateEvidence(db, c);
-  return result(c, c.expect ?? "present", null, `${c.kind} 查詢尚未接入`);
+  return result(c, c.expect ?? "present", null, `${c.kind} evaluator is not implemented yet`);
 }
 
 export function evaluateFixtureCases(

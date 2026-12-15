@@ -377,7 +377,7 @@ describe("HTTP 錄放 fixture", () => {
   it("live adapter 不會把 token 帶到 api.github.com 以外的 host", async () => {
     await assert.rejects(
       createGitHubFetcher({ token: "secret" })("https://example.com/steal"),
-      /拒絕非 api\.github\.com URL/,
+      /rejected non-api\.github\.com URL/,
     );
   });
 

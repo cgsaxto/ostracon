@@ -235,14 +235,14 @@ describe("已消失的構造：定址與清單", () => {
     const { db, repoId } = await indexAll(repo);
     assert.throws(
       () => assertExcursionScope(db, repoId),
-      /還沒跑過迂迴偵測/,
+      /Excursion detection has not been run/,
       "沒跑過就該直說",
     );
 
     detectExcursions(db, repoId, { scope: "lineage" });
     assert.throws(
       () => assertExcursionScope(db, repoId),
-      /搬移守門必須看得到整個 repo/,
+      /move guard requires full-repository scope/,
     );
 
     detectExcursions(db, repoId, { scope: "repo" });

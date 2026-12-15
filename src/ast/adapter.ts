@@ -155,7 +155,7 @@ export function verifyAdapter(root: SynNode, source: string): string[] {
     const slice = source.slice(n.startIndex, n.endIndex);
     if (slice !== n.text) {
       problems.push(
-        `位移與文字不符 @${n.type} [${n.startIndex},${n.endIndex}]：` +
+        `Offset/text mismatch @${n.type} [${n.startIndex},${n.endIndex}]: ` +
           `slice=${JSON.stringify(slice.slice(0, 40))} text=${JSON.stringify(n.text.slice(0, 40))}`,
       );
     }
@@ -164,11 +164,11 @@ export function verifyAdapter(root: SynNode, source: string): string[] {
   walk(root);
 
   if (anonymous === 0) {
-    problems.push("完全沒有匿名節點——大概用了 namedChild() 而非 child()，token 層會缺標點與關鍵字");
+    problems.push("No anonymous nodes found — likely used namedChild() instead of child(), which drops punctuation and keywords from the token layer");
   }
   if (withField === 0) {
-    problems.push("完全沒有欄位名——fieldNameForChild 沒接上，shape 層會失去角色區分");
+    problems.push("No field names found — fieldNameForChild is not wired up, which drops role distinctions in the shape layer");
   }
-  if (total < 2) problems.push("樹只有一個節點，解析可能失敗");
+  if (total < 2) problems.push("Syntax tree has only a single node; parsing may have failed");
   return problems;
 }

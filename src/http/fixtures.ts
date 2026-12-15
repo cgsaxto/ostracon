@@ -57,7 +57,7 @@ export function createReplayFetcher(fixtureDir: string): HttpFetcher {
     const file = path.join(fixtureDir, fixtureName(url));
     const fixture = JSON.parse(readFileSync(file, "utf8")) as HttpFixture;
     if (fixture.version !== 1 || fixture.request.url !== url) {
-      throw new Error(`HTTP fixture 與請求不符：${file}`);
+      throw new Error(`HTTP fixture does not match request: ${file}`);
     }
     return fixture.response;
   };

@@ -59,7 +59,7 @@ export async function parseSource(
   const tree = parser.parse(source);
   if (!tree) {
     parser.delete();
-    throw new Error(`${grammar} parser 未產生語法樹`);
+    throw new Error(`${grammar} parser failed to produce a syntax tree`);
   }
   try {
     const root = toSynNode(tree.rootNode);
@@ -91,21 +91,21 @@ export async function verifyParserAdapters(): Promise<void> {
   const probes: Array<{ grammar: GrammarKind; source: string; symbol: string }> = [
     {
       grammar: "typescript",
-      source: "// 中文 😀\nexport function greet(name: string) { return `你好 ${name}`; }",
+      source: "// café — 😀\nexport function greet(name: string) { return `hello ${name}`; }",
       symbol: "greet",
     },
     {
       grammar: "tsx",
       source:
-        "// 中文 😀\nexport function Card({name}: {name: string}) { " +
-        "return <section aria-label={name}>你好 {name}</section>; }",
+        "// café — 😀\nexport function Card({name}: {name: string}) { " +
+        "return <section aria-label={name}>hello {name}</section>; }",
       symbol: "Card",
     },
     {
       grammar: "python",
-      // 縮排是 Python 的語法，探測必須真的有一層縮排；只有一行的探測
-      // 驗不到 `block` 節點，而 block 正是 shape 層最主要的結構來源。
-      source: "# 中文 😀\ndef greet(name: str) -> str:\n    return f\"你好 {name}\"\n",
+      // Indentation is syntactically significant in Python; the probe needs a real
+      // indented block to verify `block` nodes in the shape layer.
+      source: "# café — 😀\ndef greet(name: str) -> str:\n    return f\"hello {name}\"\n",
       symbol: "greet",
     },
   ];
@@ -113,7 +113,7 @@ export async function verifyParserAdapters(): Promise<void> {
   const covered = new Set(probes.map((p) => p.grammar));
   const missing = GRAMMARS.filter((g) => !covered.has(g.kind)).map((g) => g.kind);
   if (missing.length > 0) {
-    throw new Error(`語言註冊表裡的 ${missing.join("、")} 沒有 adapter 探測`);
+    throw new Error(`Grammars in the language registry are missing adapter probes: ${missing.join(", ")}`);
   }
 
   for (const probe of probes) {
@@ -121,11 +121,11 @@ export async function verifyParserAdapters(): Promise<void> {
     const problems = verifyAdapter(parsed.root, probe.source);
     if (problems.length) {
       throw new Error(
-        `${probe.grammar} adapter 驗證失敗：\n${problems.map((p) => `- ${p}`).join("\n")}`,
+        `${probe.grammar} adapter verification failed:\n${problems.map((p) => `- ${p}`).join("\n")}`,
       );
     }
     const decl = parsed.declarations.find((d) => d.qualifiedName === probe.symbol);
-    if (!decl) throw new Error(`${probe.grammar} adapter 找不到探測宣告 ${probe.symbol}`);
+    if (!decl) throw new Error(`${probe.grammar} adapter did not find probe declaration ${probe.symbol}`);
     const range = utf8ByteRange(decl.node, probe.source);
     const expectedStart = Buffer.byteLength(
       probe.source.slice(0, decl.node.startIndex),
@@ -136,7 +136,7 @@ export async function verifyParserAdapters(): Promise<void> {
       "utf8",
     );
     if (range.startByte !== expectedStart || range.endByte !== expectedEnd) {
-      throw new Error(`${probe.grammar} adapter 的 UTF-8 byte range 轉換錯誤`);
+      throw new Error(`${probe.grammar} adapter UTF-8 byte range conversion mismatch`);
     }
   }
 }

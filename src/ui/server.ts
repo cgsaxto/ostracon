@@ -147,7 +147,7 @@ export function createUiServer(options: UiOptions): Server {
     try {
       const pathname = pathnameOf(request.url);
       if (pathname === undefined) {
-        sendJson(response, 404, { error: "沒有這個路徑" });
+        sendJson(response, 404, { error: "Path not found" });
         return;
       }
       // 頁面與資產都來自建置後的前端。**伺服器與靜態匯出共用同一份產物**，
@@ -166,7 +166,7 @@ export function createUiServer(options: UiOptions): Server {
           : pathname;
         const asset = readAsset(file);
         if (asset === undefined) {
-          sendJson(response, 404, { error: "找不到" });
+          sendJson(response, 404, { error: "Not found" });
           return;
         }
         response.writeHead(200, { "content-type": contentTypeOf(file) });
@@ -228,19 +228,19 @@ export function createUiServer(options: UiOptions): Server {
       const key = stableKeyFromPath(pathname);
       if (key !== undefined) {
         if (key === null) {
-          sendJson(response, 400, { error: "entity 必須是 64 位十六進位的 stable_key" });
+          sendJson(response, 400, { error: "entity must be a 64-character hex stable_key" });
           return;
         }
         const id = entityIdForStableKey(db, repoId, key);
         if (id === undefined) {
           // 格式對但這個 repo 沒有——那是「沒有這個東西」，不是參數錯。
-          sendJson(response, 404, { error: "這個 repo 沒有這個 stable_key" });
+          sendJson(response, 404, { error: "No entity with this stable_key in this repository" });
           return;
         }
         sendJson(response, 200, evolutionOf(db, repoId, id));
         return;
       }
-      sendJson(response, 404, { error: "沒有這個路徑" });
+      sendJson(response, 404, { error: "Path not found" });
     } catch (error) {
       // 錯誤要說出來而不是回空陣列——空陣列在這個 UI 裡的意思是
       // 「查過了，真的沒有」，拿它當失敗值就是讓畫面說謊。

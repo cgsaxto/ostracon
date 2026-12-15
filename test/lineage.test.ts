@@ -95,7 +95,7 @@ test("來源不存在的改名會開新血緣並留下 anomaly", () => {
   const r = buildLineages([c([R("ghost.ts", "real.ts")], "s1")]);
   assert.ok(lineageOf(r, "s1", "real.ts"));
   assert.equal(r.anomalies.length, 1);
-  assert.match(r.anomalies[0]!.reason, /改名來源/);
+  assert.match(r.anomalies[0]!.reason, /Rename source/);
 });
 
 test("修改不存在的路徑會開新血緣並留下 anomaly", () => {

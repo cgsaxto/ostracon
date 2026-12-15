@@ -172,7 +172,7 @@ describe("結構層的 scope", () => {
     const lineageId = lineageIdAt(db, report.repoId, head, "src/guard.ts");
     await assert.rejects(
       () => indexLineage(db, repo, report.repoId, lineageId!, INDEXER_VERSION),
-      /scope:repo.*不變量 1/,
+      /scope:repo.*invariant 1/,
     );
 
     const again = await indexRepoStructure(db, repo, report.repoId, INDEXER_VERSION);
@@ -233,7 +233,7 @@ describe("結構層的 scope", () => {
     assert.equal(declarationScopeOf(db, report.repoId), "repo", "水位線刻意維持假 repo");
     assert.throws(
       () => assertNoSplitEntityRows(db, report.repoId),
-      /分裂成兩個身份.*不變量 1/s,
+      /split across two identities.*invariant 1/s,
     );
     db.close();
   });
@@ -266,12 +266,12 @@ describe("結構層的 scope", () => {
     const dbPath = freshDb();
 
     const fast = await why(repo, "src/guard.ts:isRateLimited", dbPath, head);
-    assert.doesNotMatch(fast, /作廢重建/);
+    assert.doesNotMatch(fast, /invalidated and rebuilt/);
     // 快路徑看不到 route.ts，所以誕生記在搬移那一刻。
     assert.doesNotMatch(fast, /route\.ts/);
 
     const full = await why(repo, "src/guard.ts:isRateLimited", dbPath, head, { full: true });
-    assert.match(full, /作廢重建/);
+    assert.match(full, /invalidated and rebuilt/);
     assert.match(full, /route\.ts/, "重建之後必須追得回真正的誕生");
   });
 
@@ -284,7 +284,7 @@ describe("結構層的 scope", () => {
     await why(repo, "src/guard.ts:isRateLimited", dbPath, head);
     // 搬移守門在單一血緣下是瞎的，所以這支指令沒重建的話名單本身是錯的，
     // 不只是比較短——沉默的代價比 why 更高。
-    assert.match(await ostracised(repo, dbPath, head), /作廢重建/);
+    assert.match(await ostracised(repo, dbPath, head), /invalidated and rebuilt/);
   });
 
   // 版本守門原本只裝在全 repo pass 上，而 `why` 預設走的是快路徑——同一條規則，
@@ -313,12 +313,12 @@ describe("結構層的 scope", () => {
     const lineageId = lineageIdAt(db, repoId, head, "src/guard.ts");
     await assert.rejects(
       () => indexLineage(db, repo, repoId, lineageId!, INDEXER_VERSION),
-      /不變量 7/,
+      /invariant 7/,
       "快路徑必須擋——它是 why 的預設路徑",
     );
     await assert.rejects(
       () => indexRepoStructure(db, repo, repoId, INDEXER_VERSION),
-      /不變量 7/,
+      /invariant 7/,
     );
 
     // 拒絕之後兩件事都要原封不動。**水位線尤其重要**：被覆寫成新版本的話，

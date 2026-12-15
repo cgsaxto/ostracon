@@ -224,5 +224,5 @@ export function exportStaticSite(
  * 否則第一個試的人會以為匯出壞了。
  */
 export const SERVE_HINT =
-  "靜態檔不能直接用 file:// 開啟（瀏覽器會擋 fetch）。"
-  + "本機預覽：`python3 -m http.server --directory <目錄>`。";
+  "Static export cannot be opened directly via file:// (browsers block fetch). "
+  + "Preview locally with: `python3 -m http.server --directory <dir>`.";

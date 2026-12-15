@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { UserFacingError } from "../errors.ts";
 import { inTransaction } from "./structural.ts";
 
 /**
@@ -275,7 +276,7 @@ export function assertExcursionScope(db: DatabaseSync, repoId: number): void {
   const tip = db.prepare(
     "SELECT id FROM git_commit WHERE repo_id = ? ORDER BY topo_order DESC LIMIT 1",
   ).get(repoId) as { id: number } | undefined;
-  if (tip === undefined) throw new Error("這個 repo 還沒有任何 commit 被索引。");
+  if (tip === undefined) throw new UserFacingError("No commits have been indexed for this repository yet.");
 
   const state = db.prepare(
     `SELECT last_commit_id AS lastCommitId, indexer_version AS version
@@ -285,16 +286,16 @@ export function assertExcursionScope(db: DatabaseSync, repoId: number): void {
 
   const expected = excursionVersion("repo");
   if (state === undefined) {
-    throw new Error("這個資料庫還沒跑過迂迴偵測。");
+    throw new UserFacingError("Excursion detection has not been run on this database yet.");
   }
   if (state.version !== expected) {
-    throw new Error(
-      `迂迴資料的版本是 ${state.version}，需要 ${expected}。`
-      + "搬移守門必須看得到整個 repo，否則名單會混進只是被搬走的東西。",
+    throw new UserFacingError(
+      `Excursion data version is ${state.version}, expected ${expected}. `
+      + "The move guard requires full-repository scope so moved code is not misreported as abandoned.",
     );
   }
   if (state.lastCommitId !== tip.id) {
-    throw new Error("迂迴水位線落後於索引終點，請重跑後再查詢。");
+    throw new UserFacingError("Excursion watermark lags behind the indexed tip; re-run detection before querying.");
   }
 }
 

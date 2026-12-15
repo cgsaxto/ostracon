@@ -452,9 +452,9 @@ export function aggregateSuppressionNotice(
 ): string | undefined {
   const { candidates, quotes, commits } = report.unattributable;
   if (candidates === 0) return undefined;
-  return `注意：${quotes} 條引文（${candidates} 個候選）來自 ${commits} 顆聚合 `
-    + `commit（squash 合併了多個 PR），因無法歸因到單一改動而未升格成意圖。`
-    + `證據本身仍保留。`;
+  return `Note: ${quotes} quote(s) (${candidates} candidate(s)) came from ${commits} aggregate `
+    + `commit(s) (squashed multiple PRs) and were not promoted to claims because attribution to individual changes was lost. `
+    + `The underlying evidence is still preserved.`;
 }
 
 /**
@@ -466,9 +466,9 @@ export function unboundExcursionNotice(
 ): string | undefined {
   const { candidates, quotes, commits } = report.unboundExcursion;
   if (candidates === 0) return undefined;
-  return `注意：${quotes} 條引文（${candidates} 個候選）出自 ${commits} 顆一次移除`
-    + `多樣東西的 commit，無法逐一支持 entity 級的放棄理由，因此未升格。`
-    + `證據與一般改動的意圖都仍保留。`;
+  return `Note: ${quotes} quote(s) (${candidates} candidate(s)) came from ${commits} commit(s) that removed `
+    + `multiple declarations at once and were not promoted to entity-level abandoned_reason claims. `
+    + `The underlying evidence and general change claims are still preserved.`;
 }
 
 export interface PresentableClaim {

@@ -19,14 +19,14 @@ function valueAfter(args: string[], flag: string): string | undefined {
 
 function required(args: string[], flag: string): string {
   const value = valueAfter(args, flag);
-  if (value === undefined) throw new Error(`缺少 ${flag}`);
+  if (value === undefined) throw new Error(`Missing required flag ${flag}`);
   return path.resolve(value);
 }
 
 function positiveInteger(raw: string | undefined, fallback: number): number {
   const value = raw === undefined ? fallback : Number(raw);
   if (!Number.isInteger(value) || value <= 0) {
-    throw new Error(`需要正整數，實際是 ${raw ?? "undefined"}`);
+    throw new Error(`Expected a positive integer, got ${raw ?? "undefined"}`);
   }
   return value;
 }

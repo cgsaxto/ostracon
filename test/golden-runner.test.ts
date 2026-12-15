@@ -36,7 +36,7 @@ test("pass / fail / missing 三態分開，覆蓋率是頭條數字", () => {
     coverage: 2 / 3,
     passRate: 1 / 2,
   });
-  assert.match(formatGoldenReport(report), /^覆蓋率 2\/3/);
+  assert.match(formatGoldenReport(report), /^Coverage 2\/3/);
 });
 
 test("空資料庫語意：0 條被評估不是測試失敗，退出碼為 0", () => {
@@ -51,7 +51,7 @@ test("missing 超過兩成時所有比率標成不可解讀", () => {
     c("a", "pass"), c("b", "pass"), c("c", "pass"), c("d", "missing"),
   ]);
   assert.equal(report.interpretable, false);
-  assert.match(report.warnings[0]!, /不可解讀/);
+  assert.match(report.warnings[0]!, /not interpretable/);
 });
 
 test("新增覆蓋帶進 fail 不算迴歸，不比較彙總率", () => {
@@ -84,7 +84,7 @@ test("easy 層不進迴歸閘門", () => {
 test("binary.expected/actual 是結構化欄位，missing 不可偷偷帶 actual", () => {
   const invalid = c("bad", "missing");
   invalid.binary.actual = "從訊息解析出來的值";
-  assert.throws(() => buildGoldenReport([invalid]), /actual 必須是 null/);
+  assert.throws(() => buildGoldenReport([invalid]), /binary\.actual must be null|must have binary\.actual === null/);
 });
 
 test("discontinuity 以 commit + path + symbol 精確對到新 slot", () => {

@@ -217,7 +217,7 @@ describe("repo 的身分", () => {
     assert.doesNotThrow(() => assertNoCrossRepoRows(db, 1));
     assert.throws(
       () => assertNoCrossRepoRows(db, 2),
-      /指向別的 repo 的 commit/,
+      /pointing to commits in another repository/,
     );
     db.close();
   });

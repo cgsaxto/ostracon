@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { UserFacingError } from "../errors.ts";
 import type { DiffHunk } from "../git/types.ts";
 import { GRAMMARS, grammarForPath } from "../ast/parser.ts";
 import { SIGNATURE_VERSION } from "../match/signature.ts";
@@ -69,8 +70,8 @@ export type DeclarationScope = "repo" | "lineage";
  * 丟掉使用者既有的索引是同一件事實，不論是哪一支指令觸發的。
  */
 export const REBUILD_NOTICE =
-  "注意：這個資料庫先前是用單一血緣的候選池建的，看不見跨檔案搬移。"
-  + "已作廢重建為全 repo 範圍。";
+  "Note: this database was previously indexed with single-lineage scope (cross-file moves were invisible). "
+  + "It has been invalidated and rebuilt with full-repository scope.";
 
 export interface RepoPassReport {
   /**
@@ -222,11 +223,11 @@ const algorithmOf = (version: string): string => version.replace(/\+scope:[^+]*$
  * 讀的人得先讀原始碼才知道重建的動作就是刪掉檔案。
  */
 const versionMismatchError = (actual: string, expected: string): Error =>
-  new Error(
-    `資料庫的 declarations indexer_version 是 ${actual}，`
-    + `目前版本是 ${expected}。\n`
-    + "演算法改變後既有的索引不可續跑（不變量 7）。"
-    + "請刪除 --db 指向的檔案後重跑，索引會自動重建。",
+  new UserFacingError(
+    `Database declarations indexer_version is ${actual}, `
+    + `current version is ${expected}.\n`
+    + "Existing indexes cannot be resumed after algorithm changes (invariant 7). "
+    + "Delete the --db file and re-run to rebuild automatically.",
   );
 
 /**
@@ -283,8 +284,8 @@ function discardDeclarations(db: DatabaseSync, repoId: number): void {
     { foreign_keys: number } | undefined;
   if (!pragma?.foreign_keys) {
     throw new Error(
-      "作廢結構層需要 PRAGMA foreign_keys = ON，否則級聯刪除只會刪掉一半。"
-      + "每一條連線都要自己設定一次（不變量 13）。",
+      "Invalidating the structural layer requires PRAGMA foreign_keys = ON so cascading deletes complete cleanly. "
+      + "Every SQLite connection must enable it (invariant 13).",
     );
   }
   inTransaction(db, () => {
@@ -347,9 +348,9 @@ export function declarationScopeOf(
 
 /** 讀取端看到 `lineage` 時該說的話。一份文字，CLI 與匯出共用。 */
 export const PARTIAL_INDEX_NOTICE =
-  "這個索引是 `ostracon why` 的快路徑建的，只走單一血緣：跨檔案搬移看不見，"
-  + "配不到的宣告會被算成誕生。先跑一次 `ostracon ostracised --repo <repo> --db <db>`"
-  + "（或 `why --full`）重建成全 repo 範圍。";
+  "This index was built by `ostracon why`'s fast single-lineage path: cross-file moves are invisible "
+  + "and unmatched declarations appear as births. Run `ostracon ostracised --repo <repo> --db <db>` "
+  + "(or `ostracon why --full`) to rebuild with full-repository scope.";
 
 /**
  * 決定這一趟該續跑、該重建、還是該拒絕。

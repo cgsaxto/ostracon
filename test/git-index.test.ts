@@ -257,7 +257,7 @@ test("水位線不再是新 HEAD 的祖先時拒絕混接歷史", () => {
 
   assert.throws(
     () => indexGit(repo, { dbPath }),
-    /歷史可能已被改寫/,
+    /history may have been rewritten/,
   );
 });
 

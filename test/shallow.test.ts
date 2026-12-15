@@ -72,7 +72,7 @@ describe("淺層 clone 偵測", () => {
       "true",
       "測試前提：clone 出來的必須真的是淺層",
     );
-    assert.throws(() => assertNotShallow(shallow), /淺層/);
+    assert.throws(() => assertNotShallow(shallow), /shallow clone/);
   });
 
   it("錯誤訊息要說得出怎麼修", () => {
@@ -80,7 +80,7 @@ describe("淺層 clone 偵測", () => {
     assert.throws(() => assertNotShallow(shallow), (error: unknown) => {
       const message = String(error);
       assert.match(message, /git fetch --unshallow/, "要給得出可執行的指令");
-      assert.match(message, /誕生/, "要說出後果，不只說「不支援」");
+      assert.match(message, /false entity births/, "要說出後果，不只說「不支援」");
       return true;
     });
   });
@@ -89,7 +89,7 @@ describe("淺層 clone 偵測", () => {
     // 與其產生一個會說謊的索引再叫人重建，不如一開始就不要寫。
     const shallow = shallowCloneOf(makeRepo(5), 2);
     const dbPath = freshDb();
-    assert.throws(() => indexGit(shallow, { dbPath }), /淺層/);
+    assert.throws(() => indexGit(shallow, { dbPath }), /shallow clone/);
 
     const db = new DatabaseSync(dbPath, { readOnly: true });
     const commits = db.prepare("SELECT COUNT(*) AS n FROM git_commit").get() as { n: number };

@@ -22,9 +22,9 @@ export function appBuilt(): boolean {
 }
 
 export const APP_MISSING_NOTICE =
-  "找不到建置後的前端（dist/ui/app）。\n"
-  + "從原始碼跑的話先執行 `pnpm run build:ui`；"
-  + "裝了 npm 套件卻看到這則訊息，代表封裝漏了資產，請回報。";
+  "Built frontend assets not found (dist/ui/app).\n"
+  + "When running from source, run `pnpm run build:ui` first; "
+  + "if you installed the npm package, the tarball is missing assets — please report an issue.";
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",

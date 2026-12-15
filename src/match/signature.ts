@@ -168,7 +168,7 @@ export interface SignatureCache {
 
 export function createSignatureCache(limit = SIGNATURE_CACHE_LIMIT): SignatureCache {
   if (!Number.isSafeInteger(limit) || limit <= 0) {
-    throw new Error(`簽章快取上限必須是正整數，收到 ${limit}`);
+    throw new Error(`Signature cache limit must be a positive integer, received ${limit}`);
   }
   // 用 Map 的插入順序當 LRU：命中時重新 set 會移到尾端，超量丟最舊的。
   const cache = new Map<string, SignatureBundle>();

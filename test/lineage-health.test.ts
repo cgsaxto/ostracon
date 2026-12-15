@@ -49,7 +49,7 @@ test("平行分支的 parent state 分岔可從既有 DB 重算，不依賴本�
     changedEntityRows: 1,
     distinctEntities: 1,
   });
-  assert.match(parallelLineageRiskNotice(parallelLineageRisk(db, 1)) ?? "", /平行分支/);
+  assert.match(parallelLineageRiskNotice(parallelLineageRisk(db, 1)) ?? "", /parallel-branch/);
   db.close();
 });
 
@@ -61,7 +61,7 @@ test("merge combined diff 的不確定性不冒充平行分支 parent-state 分�
   `);
   const risk = parallelLineageRisk(db, 1);
   assert.equal(risk.divergences, 0);
-  assert.match(parallelLineageRiskNotice(risk) ?? "", /審核/,
+  assert.match(parallelLineageRiskNotice(risk) ?? "", /full audit/,
     "merge 不得冒充分岔，但未完成的舊索引仍不可宣稱 verified");
   db.close();
 });

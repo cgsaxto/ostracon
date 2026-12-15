@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { UserFacingError } from "../errors.ts";
 import { createSourcePositions, type SourcePositions } from "../ast/positions.ts";
 import { changeLevel, hashDeclaration, tokenStream } from "../ast/hash.ts";
 import { grammarForPath, parseSource } from "../ast/parser.ts";
@@ -87,7 +88,7 @@ export function readBlobsBatch(
   batchSize = CATFILE_BATCH_SIZE,
 ): Map<string, Buffer> {
   if (!Number.isSafeInteger(batchSize) || batchSize <= 0) {
-    throw new Error(`cat-file 批次大小必須是正整數，收到 ${batchSize}`);
+    throw new Error(`cat-file batch size must be a positive integer, received ${batchSize}`);
   }
 
   const blobs = new Map<string, Buffer>();
@@ -103,14 +104,14 @@ export function readBlobsBatch(
     for (const spec of batch) {
       const newline = out.indexOf(0x0a, cursor);
       if (newline < 0) {
-        throw new Error(`cat-file 回應提早結束：${spec}`);
+        throw new Error(`cat-file output ended unexpectedly: ${spec}`);
       }
       const header = out.subarray(cursor, newline).toString("utf8");
       cursor = newline + 1;
 
       if (header.endsWith(" missing")) {
         if (header !== `${spec} missing`) {
-          throw new Error(`cat-file missing 回應錯位：預期 ${spec}，收到 ${header}`);
+          throw new Error(`cat-file missing response misaligned: expected ${spec}, got ${header}`);
         }
         continue;
       }
@@ -124,24 +125,24 @@ export function readBlobsBatch(
         || !Number.isSafeInteger(size)
         || size < 0
       ) {
-        throw new Error(`無法解析 cat-file header：${header}`);
+        throw new Error(`Unable to parse cat-file header: ${header}`);
       }
       const end = cursor + size;
       if (end >= out.length || out[end] !== 0x0a) {
-        throw new Error(`cat-file 內容長度錯誤：${spec}`);
+        throw new Error(`cat-file content length mismatch: ${spec}`);
       }
 
       // 複製切片，避免快取一個小檔案時連帶保留整批輸出的 backing buffer。
       const bytes = Buffer.from(out.subarray(cursor, end));
       if (blobShaOf(bytes) !== oid) {
-        throw new Error(`cat-file blob oid 自我檢查失敗：${spec}`);
+        throw new Error(`cat-file blob oid self-check failed: ${spec}`);
       }
       blobs.set(spec, bytes);
       cursor = end + 1;
     }
 
     if (cursor !== out.length) {
-      throw new Error(`cat-file 回應含有未解析的尾端資料：${out.length - cursor} bytes`);
+      throw new Error(`cat-file output has unparsed trailing bytes: ${out.length - cursor} bytes`);
     }
   }
   return blobs;
@@ -243,7 +244,7 @@ export function createObserver(repo: string, limit = OBSERVER_CACHE_LIMIT): {
   prefetch: (pairs: Array<[commit: string, pathName: string]>) => void;
 } {
   if (!Number.isSafeInteger(limit) || limit <= 0) {
-    throw new Error(`observer 快取上限必須是正整數，收到 ${limit}`);
+    throw new Error(`Observer cache limit must be a positive integer, received ${limit}`);
   }
   const cache = new Map<string, Promise<ObservedDeclaration[]>>();
   // 整趟索引共用一個簽章快取。跨檔案、跨 commit 的重複宣告都吃得到，
@@ -398,7 +399,7 @@ export function commitId(db: DatabaseSync, repoId: number, sha: string): number 
   const row = db.prepare(
     "SELECT id FROM git_commit WHERE repo_id = ? AND sha = ?",
   ).get(repoId, sha) as { id: number } | undefined;
-  if (!row) throw new Error(`資料庫的 repo ${repoId} 找不到 commit ${sha}`);
+  if (!row) throw new Error(`Commit ${sha} not found in database for repo ${repoId}`);
   return row.id;
 }
 
@@ -586,7 +587,7 @@ export function assertNoCrossRepoRows(db: DatabaseSync, repoId: number): void {
     ["revision", `SELECT COUNT(*) AS n FROM revision r
         JOIN git_commit c ON c.id = r.commit_id
        WHERE r.repo_id = ? AND c.repo_id <> r.repo_id`],
-    ["entity 的誕生 commit", `SELECT COUNT(*) AS n FROM entity e
+    ["entity birth_commit_id", `SELECT COUNT(*) AS n FROM entity e
         JOIN git_commit c ON c.id = e.birth_commit_id
        WHERE e.repo_id = ? AND c.repo_id <> e.repo_id`],
     ["revision_change", `SELECT COUNT(*) AS n FROM revision_change rc
@@ -599,11 +600,11 @@ export function assertNoCrossRepoRows(db: DatabaseSync, repoId: number): void {
       [name, (db.prepare(sql).get(repoId) as { n: number }).n] as const)
     .filter(([, n]) => n > 0);
   if (bad.length === 0) return;
-  throw new Error(
-    `repo ${repoId} 有 ${bad.map(([name, n]) => `${n} 列 ${name}`).join("、")}`
-    + "指向別的 repo 的 commit。\n"
-    + "sha 在單一 repo 內唯一，在資料庫內不唯一——共用歷史的 repo（上游與 fork、"
-    + "clone、worktree）會讓不綁 repo 的查詢挑到別列。請重建此 repo 的索引。",
+  throw new UserFacingError(
+    `Repo ${repoId} has ${bad.map(([name, n]) => `${n} ${name} row(s)`).join(", ")} `
+    + "pointing to commits in another repository.\n"
+    + "Commit SHAs are unique within a repo, not across a database — repos sharing history (upstreams, forks, "
+    + "clones, worktrees) can collide if queries are not scoped by repo. Please rebuild this repository's index.",
   );
 }
 
@@ -645,10 +646,10 @@ export function assertNoSplitEntityRows(db: DatabaseSync, repoId: number): void 
     revisionEntity: number;
   } | undefined;
   if (row === undefined) return;
-  throw new Error(
-    `repo ${repoId} 的 revision_change ${row.changeId}（entity ${row.changeEntity}）`
-    + `在 ${row.side} 指向 entity ${row.revisionEntity} 的 revision ${row.revisionId}。\n`
-    + "同一段程式碼已分裂成兩個身份（不變量 1）；請重建此 repo 的索引。",
+  throw new UserFacingError(
+    `Repo ${repoId} revision_change ${row.changeId} (entity ${row.changeEntity}) `
+    + `points on ${row.side} to revision ${row.revisionId} owned by entity ${row.revisionEntity}.\n`
+    + "One declaration has split across two identities (invariant 1); please rebuild this repository's index.",
   );
 }
 
@@ -870,7 +871,7 @@ export function writeDiscontinuity(
   },
 ): void {
   if (args.prevEntity === args.nextEntity) {
-    throw new Error("斷層前後不可是同一個 entity");
+    throw new Error("Discontinuity prevEntity and nextEntity must not be the same entity");
   }
   prep(db,
     `INSERT INTO slot_discontinuity
@@ -1070,10 +1071,10 @@ export function ensureRevision(
   if (existing) {
     if (existing.entityId !== entityId) {
       throw new Error(
-        `revision ${existing.id} 已屬於 entity ${existing.entityId}，`
-        + `不可再交給 entity ${entityId}（不變量 1；`
-        + `${observed.commit.slice(0, 10)} ${observed.path}:${observed.symbol}#${observed.occurrence}，`
-        + `lineage ${lineageId}）。`,
+        `revision ${existing.id} already belongs to entity ${existing.entityId} `
+        + `and cannot be assigned to entity ${entityId} (invariant 1; `
+        + `${observed.commit.slice(0, 10)} ${observed.path}:${observed.symbol}#${observed.occurrence}, `
+        + `lineage ${lineageId}).`,
       );
     }
     return existing.id;

@@ -46,27 +46,27 @@ export function residueOf(quote: string): string {
 export const QUOTE_RULES: QuoteRule[] = [
   {
     id: "R1",
-    description: "長度 < 30 字元",
+    description: "Length < 30 chars",
     matches: (q) => q.length < 30,
   },
   {
     id: "R2",
-    description: "以 ? 結尾（是提問不是解釋）",
+    description: "Ends with ? (question rather than explanation)",
     matches: (q) => /\?\s*$/.test(q),
   },
   {
     id: "R3",
-    description: "以 : 結尾（指向後文，本身無內容）",
+    description: "Ends with : (points forward, no content of its own)",
     matches: (q) => /:\s*$/.test(q),
   },
   {
     id: "R4",
-    description: "標記後不足 4 個字元（標記自身就是整句）",
+    description: "Fewer than 4 chars after marker (marker alone is the entire span)",
     matches: (q) => residueOf(q).length < 4,
   },
   {
     id: "R5",
-    description: "標記後只剩指示代名詞",
+    description: "Only a demonstrative pronoun remains after the marker",
     matches: (q) => /^(this|that|it|these|those|這|那|它)[\s\p{P}]*$/iu.test(residueOf(q)),
   },
 ];
@@ -195,42 +195,39 @@ function fenceFor(content: string): string {
 
 export function renderQuoteAudit(audit: QuoteAudit): string {
   const out: string[] = [];
-  out.push(`# 引文裁決樣本`);
+  out.push(`# Quote Adjudication Sample`);
   out.push("");
   out.push(
-    `evidence 共 ${audit.totalEvidence} 條，其中 **${audit.flagged} 條**`
-    + `（${(audit.flagged / audit.totalEvidence * 100).toFixed(1)}%）被至少一條候選規則抓到。`,
+    `Total evidence: ${audit.totalEvidence}; **${audit.flagged}** `
+    + `(${(audit.flagged / audit.totalEvidence * 100).toFixed(1)}%) matched at least one candidate rule.`,
   );
-  out.push(`以下是那 ${audit.flagged} 條的全部，不是抽樣——全部裁決才得到精確值。`);
+  out.push(`All ${audit.flagged} flagged quotes are listed below (full union, not sampled).`);
   out.push("");
   if (audit.otherRepos.length > 0) {
     out.push(
-      `**這份報告只涵蓋 repo ${audit.repoId}。**同一個資料庫裡還有 `
-      + audit.otherRepos.map((r) => `#${r.id} \`${r.rootPath}\`（${r.evidence} 條）`).join("、")
-      + "。`repo` 以 `root_path` 原字串為身分，相對與絕對路徑會各建一列，"
-      + "所以這很可能是同一份語料被索引了兩次。",
+      `**This report covers repo ${audit.repoId} only.** This database also contains `
+      + audit.otherRepos.map((r) => `#${r.id} \`${r.rootPath}\` (${r.evidence} quotes)`).join(", ")
+      + ". Because `repo` identity previously used the raw `root_path` string, relative and absolute paths could create duplicate rows for the same corpus.",
     );
     out.push("");
   }
-  out.push("| 規則 | 說明 | 命中 |");
+  out.push("| Rule | Description | Hits |");
   out.push("|---|---|---:|");
   for (const r of audit.perRule) {
     out.push(`| ${r.id} | ${r.description} | ${r.hits} |`);
   }
   out.push("");
-  out.push("裁決欄三選一，互斥：");
+  out.push("Verdict (pick one, mutually exclusive):");
   out.push("");
-  out.push("- `真理由`　　這條有資訊量，抓掉它就是誤殺");
-  out.push("- `空殼`　　　這條沒有資訊量，抓掉它是對的");
-  out.push("- `該拉長`　　理由其實在前後文，該改的是 span 邊界不是丟掉它");
+  out.push("- `genuine`     Informative rationale; filtering it would be a false positive");
+  out.push("- `empty`       Non-informative shell; filtering it is correct");
+  out.push("- `expand`      Rationale is in surrounding context; adjust span boundaries instead of dropping");
   out.push("");
   out.push("---");
   out.push("");
 
   const byRule = new Map<string, QuoteCase[]>();
   for (const c of audit.cases) {
-    // 歸到命中的第一條規則底下，避免同一條在報告裡出現多次；
-    // 完整的命中清單仍逐條列出，定價時用那個。
     const key = c.rules[0]!;
     const group = byRule.get(key);
     if (group) group.push(c);
@@ -239,27 +236,23 @@ export function renderQuoteAudit(audit: QuoteAudit): string {
 
   for (const rule of audit.perRule) {
     const group = byRule.get(rule.id) ?? [];
-    // 標頭要同時說出「這一段有幾條」與「這條規則總共命中幾條」。
-    // 只寫其中一個的話，表格與內文就會各說各話：規則彼此重疊，一條引文只
-    // 列在最先命中它的規則底下，於是 R4 命中 5 條卻可能一條都不在自己段落裡。
-    // 段落是空的就明講，不要整段消失——消失會讓讀者以為表格算錯了。
     const elsewhere = rule.hits - group.length;
     const suffix = elsewhere > 0
-      ? `　（此段 ${group.length} 條；另 ${elsewhere} 條同時命中更前面的規則，列在那裡）`
-      : `　（此段 ${group.length} 條）`;
-    out.push(`## ${rule.id}　${rule.description}${suffix}`);
+      ? ` (${group.length} here; ${elsewhere} also matched an earlier rule and are listed above)`
+      : ` (${group.length} here)`;
+    out.push(`## ${rule.id} — ${rule.description}${suffix}`);
     out.push("");
     if (group.length === 0) {
       out.push(
-        `這條規則命中的 ${rule.hits} 條全部同時命中更前面的規則，已列在上面。`
-        + "**它沒有獨立的代價**——採用它不會多刪任何一條，也不會少刪。",
+        `All ${rule.hits} quote(s) matching this rule also matched an earlier rule and are listed above. `
+        + "**It has no independent effect** — adopting it neither removes nor preserves any additional quotes.",
       );
       out.push("");
       continue;
     }
     for (const c of group) {
-      out.push(`### #${c.evidenceId}　${c.tier}／${c.docType} ${c.externalId}`);
-      out.push(`規則：${c.rules.join(" ")}　　裁決：______`);
+      out.push(`### #${c.evidenceId} — ${c.tier}/${c.docType} ${c.externalId}`);
+      out.push(`Rules: ${c.rules.join(" ")}    Verdict: ______`);
       out.push("");
       out.push(fenceFor(c.context));
       out.push(c.context);
@@ -279,7 +272,7 @@ export async function main(args: string[]): Promise<void> {
   const dbPath = valueAfter(args, "--db");
   if (dbPath === undefined) {
     console.error(
-      "用法：pnpm quotes:audit -- --db <file> [--repo-id <n>] "
+      "Usage: pnpm quotes:audit -- --db <file> [--repo-id <n>] "
       + "[--output <file.md>] [--json <file.json>]",
     );
     process.exitCode = 2;
@@ -294,7 +287,7 @@ export async function main(args: string[]): Promise<void> {
     const output = valueAfter(args, "--output");
     if (output) {
       writeFileSync(output, markdown);
-      console.log(`已寫入 ${audit.flagged} 條待裁決引文：${output}`);
+      console.log(`Wrote ${audit.flagged} flagged quote(s) for adjudication: ${output}`);
     } else {
       console.log(markdown);
     }
@@ -302,7 +295,7 @@ export async function main(args: string[]): Promise<void> {
     const json = valueAfter(args, "--json");
     if (json) {
       writeFileSync(json, JSON.stringify(audit, null, 2));
-      console.log(`裁決基準：${json}`);
+      console.log(`Adjudication baseline JSON: ${json}`);
     }
   } finally {
     db.close();

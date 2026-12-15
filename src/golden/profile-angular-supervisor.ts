@@ -19,7 +19,7 @@ function valueAfter(args: string[], flag: string): string | undefined {
 
 function required(args: string[], flag: string): string {
   const value = valueAfter(args, flag);
-  if (value === undefined) throw new Error(`缺少 ${flag}`);
+  if (value === undefined) throw new Error(`Missing required flag ${flag}`);
   return value;
 }
 
@@ -110,7 +110,7 @@ function checkpoint(dbPath: string): Record<string, unknown> {
          LEFT JOIN git_commit c ON c.id = p.last_commit_id
         WHERE p.pass_name = 'declarations'`,
     ).get() as Record<string, unknown> | undefined;
-    if (mark === undefined) throw new Error("刻意中斷後沒有 declarations 水位線");
+    if (mark === undefined) throw new Error("No declarations watermark found after intentional abort");
     return mark;
   } finally {
     db.close();
@@ -139,7 +139,7 @@ export async function main(args: string[]): Promise<void> {
         "--progress-every", "5000",
       ], mainOutput, statePath, "main-resume");
       if (mainResult.code !== 0) {
-        throw new Error(`正式長跑續跑失敗：code=${mainResult.code} signal=${mainResult.signal}`);
+        throw new Error(`Main resume run failed: code=${mainResult.code} signal=${mainResult.signal}`);
       }
       appendJson(statePath, { event: "completed" });
     } catch (error) {
@@ -166,7 +166,7 @@ export async function main(args: string[]): Promise<void> {
     const gateEvents = events(gateLog);
     const lastGate = gateEvents[gateEvents.length - 1];
     if (lastGate?.event !== "intentional-abort") {
-      throw new Error(`第一段不是預期中斷，最後事件是 ${String(lastGate?.event)}`);
+      throw new Error(`First phase did not end with intentional-abort; last event was ${String(lastGate?.event)}`);
     }
     appendJson(statePath, {
       event: "intentional-abort-verified",
@@ -181,13 +181,13 @@ export async function main(args: string[]): Promise<void> {
       "--progress-every", "5000",
     ], gateOutput, statePath, "gate-resume");
     if (gateResult.code !== 0) {
-      throw new Error(`閘門續跑失敗：code=${gateResult.code} signal=${gateResult.signal}`);
+      throw new Error(`Gate resume run failed: code=${gateResult.code} signal=${gateResult.signal}`);
     }
     const resumePass = events(gateLog)
       .filter((event) => event.event === "pass-complete")
       .at(-1);
     if (resumePass?.mode !== "incremental") {
-      throw new Error(`閘門沒有走增量續跑：mode=${String(resumePass?.mode)}`);
+      throw new Error(`Gate did not resume incrementally: mode=${String(resumePass?.mode)}`);
     }
     appendJson(statePath, {
       event: "gate-passed",
@@ -204,7 +204,7 @@ export async function main(args: string[]): Promise<void> {
       "--progress-every", "5000",
     ], mainOutput, statePath, "main");
     if (mainResult.code !== 0) {
-      throw new Error(`正式長跑失敗：code=${mainResult.code} signal=${mainResult.signal}`);
+      throw new Error(`Main profiling run failed: code=${mainResult.code} signal=${mainResult.signal}`);
     }
     appendJson(statePath, { event: "completed" });
   } catch (error) {
